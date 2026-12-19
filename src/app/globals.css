@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "mapbox-gl/dist/mapbox-gl.css";
+
+:root {
+  --bg-canvas: #0B1220;
+  --bg-surface: #111B2E;
+  --bg-elevated: #1A2742;
+  --border-subtle: #263554;
+  --text-primary: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --accent-primary: #F97316;
+  --accent-hover: #EA580C;
+  --status-available: #10B981;
+  --status-warning: #F59E0B;
+  --status-danger: #EF4444;
+  --pdf-bg: #FFFFFF;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-elevated: var(--bg-elevated);
+  --color-border-subtle: var(--border-subtle);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-hover);
+  --color-status-available: var(--status-available);
+  --color-status-warning: var(--status-warning);
+  --color-status-danger: var(--status-danger);
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Tabular numerals for plates, weights, VINs, prices */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep native select text vertically centered on Windows Chromium */
+select {
+  line-height: 1.4;
+}
+
+/* Subtle dark scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334870;
+}
+
+/* Mapbox GL JS dark overrides */
+.mapboxgl-ctrl-group {
+  background-color: var(--bg-surface) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45) !important;
+}
+
+.mapboxgl-ctrl-group button {
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+  border-bottom-color: var(--border-subtle) !important;
+}
+
+.mapboxgl-ctrl-group button:hover {
+  background-color: var(--bg-elevated) !important;
+}
+
+.mapboxgl-ctrl-icon {
+  filter: invert(1) brightness(0.95);
+}
+
+.mapboxgl-ctrl-attrib {
+  background-color: rgba(11, 18, 32, 0.78) !important;
+  color: var(--text-secondary) !important;
+  font-size: 11px !important;
+}
+
+.mapboxgl-ctrl-attrib a {
+  color: var(--text-secondary) !important;
+}
