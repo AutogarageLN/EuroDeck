@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -18,13 +18,18 @@ import {
   isSupabaseConfigured,
 } from "@/components/lib/supabase-browser";
 import type { UserRole } from "@/components/lib/types";
+import { safeNextPath } from "@/lib/validation";
 
 type AuthMode = "signin" | "signup";
 type AuthMethod = "password" | "magic";
 
-export default function LoginPage() {
+function LoginFormContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const supabaseReady = isSupabaseConfigured();
+
+  const rawNext = searchParams.get("next");
+  const callbackError = searchParams.get("error");
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [method, setMethod] = useState<AuthMethod>("password");
@@ -38,8 +43,17 @@ export default function LoginPage() {
   const [city, setCity] = useState("");
 
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(() =>
+    callbackError === "auth_callback"
+      ? "De inloglink is ongeldig of verlopen. Vraag een nieuwe Magic Link aan of log in met je wachtwoord."
+      : null
+  );
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const resolveDestination = (resolvedRole: UserRole) => {
+    const fallback = resolvedRole === "transporter" ? "/driver" : "/map";
+    return safeNextPath(rawNext, fallback);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,17 +66,20 @@ export default function LoginPage() {
         "Demo-modus actief (Supabase keys staan nog niet in .env.local). Je wordt doorgestuurd naar de app."
       );
       setTimeout(() => {
-        router.push(role === "transporter" ? "/driver" : "/map");
-      }, 900);
+        router.push(resolveDestination(role));
+      }, 700);
       return;
     }
 
     setLoading(true);
     try {
       if (method === "magic") {
+        const nextDest = resolveDestination(role);
         const redirectTo =
           typeof window !== "undefined"
-            ? `${window.location.origin}/${role === "transporter" ? "driver" : "map"}`
+            ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(
+                nextDest
+              )}`
             : undefined;
         const { error } = await supabase.auth.signInWithOtp({
           email: email.trim(),
@@ -89,7 +106,7 @@ export default function LoginPage() {
         });
         if (error) throw error;
 
-        // Fetch profile role for smart redirect
+        let resolvedRole: UserRole = "dealer";
         const userId = data.user?.id;
         if (userId) {
           const { data: profile } = await supabase
@@ -98,11 +115,10 @@ export default function LoginPage() {
             .eq("id", userId)
             .single();
           if (profile?.role === "transporter") {
-            router.push("/driver");
-            return;
+            resolvedRole = "transporter";
           }
         }
-        router.push("/map");
+        router.push(resolveDestination(resolvedRole));
       } else {
         if (!companyName.trim()) {
           setErrorMsg("Vul je bedrijfsnaam in om te registreren.");
@@ -113,6 +129,12 @@ export default function LoginPage() {
           email: email.trim(),
           password,
           options: {
+            emailRedirectTo:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(
+                    resolveDestination(role)
+                  )}`
+                : undefined,
             data: {
               role,
               company_name: companyName.trim(),
@@ -122,7 +144,6 @@ export default function LoginPage() {
         });
         if (error) throw error;
 
-        // Save optional onboarding fields if session is immediately active
         if (data.session && data.user) {
           await supabase
             .from("profiles")
@@ -131,7 +152,7 @@ export default function LoginPage() {
               city: city.trim() || null,
             })
             .eq("id", data.user.id);
-          router.push(role === "transporter" ? "/driver" : "/map");
+          router.push(resolveDestination(role));
           return;
         }
 
@@ -200,8 +221,8 @@ export default function LoginPage() {
         </div>
 
         <p className="relative z-10 text-xs text-[#94A3B8]">
-          © {new Date().getFullYear()} EuroDeck B2B · Alleen voor zakelijke
-          autobedrijven en erkende transporteurs.
+          © 2026 EuroDeck B2B · Alleen voor zakelijke autobedrijven en erkende
+          transporteurs.
         </p>
       </aside>
 
@@ -484,7 +505,8 @@ export default function LoginPage() {
                   </div>
                   <p className="text-[11px] text-[#94A3B8]">
                     Je standaard handtekening voor CMR&apos;s kun je direct na
-                    registratie instellen op <span className="text-[#F8FAFC]">/profile</span>.
+                    registratie instellen op{" "}
+                    <span className="text-[#F8FAFC]">/profile</span>.
                   </p>
                 </div>
               )}
@@ -531,5 +553,19 @@ export default function LoginPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#0B1220] flex items-center justify-center text-sm text-[#94A3B8]">
+          Laden...
+        </div>
+      }
+    >
+      <LoginFormContent />
+    </Suspense>
   );
 }

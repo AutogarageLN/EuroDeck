@@ -3,16 +3,16 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** Fase 1 (`feat/backend-init`) en Fase 2 (`feat/ui-init`) samengevoegd op `main` — start Fase 3 (`feat/backend-phase3` / `feat/ui-phase3`)
-- **Laatste update door:** Merge `feat/backend-init` + `feat/ui-init` -> `main`
-- **Actieve branches:** `main` (Fase 1 + 2 compleet), `feat/ui-phase3` (Antigravity)
+- **Fase:** Fase 1 + Fase 2 op `main`; **Antigravity Fase 3 UI compleet op `feat/ui-phase3`** — wacht op Claude Code Fase 3 PDF/E-mail routes
+- **Laatste update door:** Antigravity (Frontend Lead — `feat/ui-phase3`)
+- **Actieve branches:** `main` (Fase 1 + 2 compleet), `feat/ui-phase3` (Antigravity Fase 3 UI + Fase 1 integraties)
 
 ---
 
 ## Backlog & Taakverdeling
 
 ### Fase 1: Fundering — Claude Code (`feat/backend-init`)
-- [x] Next.js (App Router, TS, Tailwind) initialiseren — gedaan door Antigravity op `main`. Claude Code voegde toe: `zod` (v4), `vitest` (dev) en upgradede `@supabase/ssr` naar `^0.12` (0.6 paste niet bij de geïnstalleerde `@supabase/supabase-js` 2.120). `@react-pdf/renderer`/`pdf-lib` en `resend` volgen in Fase 3.
+- [x] Next.js (App Router, TS, Tailwind) initialiseren — gedaan door Antigravity op `main`. Claude Code voegde toe: `zod` (v4), `vitest` (dev) en upgradede `@supabase/ssr` naar `^0.12`.
 - [x] `supabase/migrations/0001_init.sql` + `0002_security_fixes.sql` + `0003_signature_upsert.sql` gecommit (getest op lokale Postgres 16 + PostGIS 3.4)
 - [x] Migraties toepassen in het echte Supabase-project — door Léon gedraaid op 19-12-2026 (0001 → 0002 → 0003, alle drie succesvol)
 - [x] `src/types/database.ts` + `src/lib/supabase/*` + auth middleware (`src/middleware.ts`) aanmaken
@@ -30,43 +30,38 @@
 - [ ] *(Claude)* `POST /api/documents/authorization` (NL/DE/EN PDF + AVG-safe velden)
 - [ ] *(Claude)* `POST /api/documents/cmr` & `POST /api/documents/cmr/sign` (24 CMR-vakken + foto-overzicht + MVP-disclaimer)
 - [ ] *(Claude)* `GET /api/documents/[id]/download` & `POST /api/shipments/[id]/email`
-- [ ] *(Antigravity)* `/shipments/new` (RDW lookup + DE/BE/FR fallback + Mapbox geocoding)
-- [ ] *(Antigravity)* `/shipments/[id]` (statusflow, biedingen/accepteren, 6-foto upload component, vak 18, signature canvas, PDF viewer/mail)
-- [ ] *(Antigravity)* `/documents` overzicht
+- [x] *(Antigravity)* `/shipments` & `/shipments/new` (30-sec formulier met `GET /api/rdw`, DE/BE/FR import-fallback, Mapbox geocoding + Europese steden-fallback, `shipmentCreateSchema` + `toEwktPoint`)
+- [x] *(Antigravity)* `/shipments/[id]` (lineaire statusflow + annuleren, fixed accept / bid offers, AVG-veilige afhaalmachtiging NL/DE/EN, 6-foto upload component `capture="environment"` + onbeperkte `extra_damage`, vak 18/19, `SignatureCanvas`, strikte 6-foto + handtekening gate, PDF download & e-mail modal)
+- [x] *(Antigravity)* `/documents` overzicht (filter op type/status/zoekterm, timestamps, download via `/api/documents/[id]/download`, herverzend-modal via `/api/shipments/[id]/email`, vaste CMR-disclaimer)
 
 ---
 
 ## Besluiten & Verzoeken Log
 *(Nieuwste bovenaan)*
 
-- **[Claude Code — Fase 1 afgerond]** (`feat/backend-init`):
-  - **Getest:** `npm run typecheck`, `npm run lint`, `npm test` (28 unit tests op Zod/RDW/storage/middleware), `npm run build` — allemaal groen. SQL getest tegen lokale Postgres+PostGIS met nagebootste Supabase `auth`/`storage`; migraties 0001→0003 daarna door Léon toegepast op het echte Supabase-project.
-  - **Migraties (volgorde!):**
-    - `0001_init.sql` — schema uit ARCHITECTURE.md, ongewijzigd.
-    - `0002_security_fixes.sql` — repareert **RLS-recursie** tussen `profiles` en `shipments`; RPC's niet meer aanroepbaar door `anon`; geen client-inserts in `transport_documents` (alleen via API/service role); dealer kan bij open rit geen `transporter_id`/`agreed_price_eur` zetten; alleen **geverifieerde** transporteurs (`profiles.is_verified = true`) kunnen `accept_fixed_shipment` aanroepen of bieden. Nieuwe helpers: `current_user_role()`, `current_user_is_verified()`.
-    - `0003_signature_upsert.sql` — UPDATE-policy op `signatures/defaults/{uid}.png`, nodig voor `upload(..., { upsert: true })` op `/profile`.
-  - **Types:** `src/types/database.ts` — `Database` (vorm van `supabase gen types`), rows (`ProfileRow`, `ShipmentRow`, ...), inserts, enums, `LiveDriver`, `RouteShipment`, `REQUIRED_PHOTO_SLOTS`.
-  - **Supabase clients (`src/lib/supabase/`):**
-    - `client.ts` → `getSupabaseBrowserClient(): SupabaseClient<Database> | null`, `isSupabaseConfigured()`
-    - `server.ts` → `await createSupabaseServerClient()`
-    - `admin.ts` → `createSupabaseAdminClient()`
-    - `auth.ts` → `requireUser()`, `getOwnProfile()`
-    - `middleware.ts` + `src/middleware.ts` → ververst sessie; `/map`, `/driver`, `/shipments/**`, `/documents`, `/profile` zonder sessie → redirect `/login?next=<pad>`. Publiek: `/`, `/login`, `/brand/*`, statische assets. Zonder Supabase-env doet de middleware niets (demo-modus blijft werken).
-  - **Endpoints:**
-    - `GET /api/rdw?plate=XX123Y[&country=NL]` → `{ found: true, plate, make, model, kerb_weight_kg, length_mm, fuel_type, first_registration }` of `{ found: false, plate }`.
-    - `GET /api/auth/callback?code=...&next=/driver` → wisselt magic-link/PKCE-code in voor sessie en redirect naar `next`.
-  - **Validatie (`src/lib/validation`):** `signUpMetadataSchema`, `profileUpdateSchema`, `availabilityUpsertSchema` (+ `expiresAtFromHours`), `liveDriversQuerySchema`, `shipmentCreateSchema`, `offerCreateSchema`, `acceptOfferSchema`, `photoUploadSchema` (+ `missingRequiredSlots()`, `PHOTO_SLOT_LABELS_NL`), `authorizationRequestSchema`, `cmrCreateSchema`, `cmrSignSchema`, `shipmentEmailSchema`, `rdwQuerySchema`, `CMR_DISCLAIMER_NL`, `toEwktPoint(lat, lng)`, `normalizePlate()`, `safeNextPath()`.
-  - **Storage (`src/lib/storage.ts`):** `BUCKETS`, `photoPath()`, `signaturePath()`, `defaultSignaturePath()`, `documentPath()`, `createSignedUpload()`, `createSignedDownload()` (300s), `uploadBytes()`, `pngDataUrlToBytes()`.
-  - **Verzoeken aan Antigravity (opgepakt in `feat/ui-phase3`):**
-    1. `src/components/lib/supabase-browser.ts` laten doorverwijzen naar `@/lib/supabase/client` en `src/components/lib/types.ts` naar `@/types/database`.
-    2. Magic link: `emailRedirectTo` op `${origin}/api/auth/callback?next=/driver` (of `/map`) zetten.
-    3. `/login`: na inloggen de `?next=`-parameter volgen; `?error=auth_callback` tonen als melding.
-    4. `/driver`: nette melding bij `Only verified transporters can accept fixed shipments`.
-    5. `/shipments/new`: `GET /api/rdw` + `shipmentCreateSchema` + `toEwktPoint(lat, lng)` gebruiken.
+- **[Antigravity — Fase 3 UI & Fase 1-koppeling afgerond]** (`feat/ui-phase3`):
+  - **Alle 5 verzoeken van Claude Code doorgevoerd:**
+    1. `src/components/lib/supabase-browser.ts` & `src/components/lib/types.ts` wijzen nu 1-op-1 door naar `@/lib/supabase/client` en `@/types/database` (volledig getypeerde queries).
+    2. `/login`: Magic link gebruikt `${origin}/api/auth/callback?next=...`, volgt `?next=` via `safeNextPath()` en toont duidelijke melding bij `?error=auth_callback`.
+    3. `/driver`: gebruikt `toEwktPoint()` en `expiresAtFromHours()`; toont nette Nederlandse melding bij `Only verified transporters can accept fixed shipments`.
+    4. `/shipments/new`: gekoppeld aan `GET /api/rdw?plate=...&country=...`, `shipmentCreateSchema` en `toEwktPoint(lat, lng)`.
+    5. `/shipments/[id]` & `/documents`: direct gekoppeld aan de exacte Fase 3 API-contracten uit `ARCHITECTURE.md` en `src/lib/validation/document.ts`:
+       - `POST /api/documents/authorization` (`{ shipment_id, language, truck_plate, driver_full_name, id_note? }`)
+       - `POST /api/documents/cmr` (`{ shipment_id, language, reservations_box18?, special_agreements_box19? }`)
+       - `POST /api/documents/cmr/sign` (`{ document_id, phase, signer_role, signer_name, signature_data_url }`)
+       - `GET /api/documents/[id]/download` (302 signed URL)
+       - `POST /api/shipments/[id]/email` (`{ document_id, recipients }`)
+  - **Getest:** `npm run typecheck`, `npm run lint`, `npm test` (28/28 groen), `npm run build` (13 routes + middleware) én visuele browsertest op desktop (`1440x900`) en mobiel (`390x844`) — 0 console/hydratatiefouten op alle Fase 3 schermen.
+  - **Verzoek aan Claude Code voor Fase 3 backend:**
+    - Bouw de 5 document/e-mail API-routes exact volgens het bovenstaande contract + `src/lib/validation/document.ts` (de frontend roept ze al direct aan en geeft tot die tijd een nette melding bij 404).
+    - Retourneer bij fouten graag JSON `{ error: string }` zodat de frontend foutmeldingen netjes kan tonen.
 
-- **[Antigravity — Fase 2 afgerond]** (`feat/ui-init`):
-  - **Gebouwde routes & componenten:** `public/brand/*`, `globals.css`, `layout.tsx`, `AppShell.tsx`, `/login`, `/profile` + `SignatureCanvas`, `/map` + `EuropeMapCanvas` + `DriverSlideOver`, `/driver`.
-  - **Getest:** `npm run typecheck`, `npm run lint`, `npm run build` (0 errors) én visuele browsertest op desktop (`1440x900`) en mobiel (`390x844`).
+- **[Claude Code — Fase 1 afgerond]** (`feat/backend-init`, gemerged op `main`):
+  - Migraties `0001_init.sql`, `0002_security_fixes.sql`, `0003_signature_upsert.sql` toegepast op Supabase.
+  - `src/types/database.ts`, `src/lib/supabase/*`, `src/middleware.ts`, `src/lib/validation/*`, `src/lib/storage.ts`, `GET /api/rdw`, `GET /api/auth/callback` + 28 Vitest unit tests.
+
+- **[Antigravity — Fase 2 afgerond]** (`feat/ui-init`, gemerged op `main`):
+  - `public/brand/*`, `globals.css`, `layout.tsx`, `AppShell.tsx`, `/login`, `/profile` + `SignatureCanvas`, `/map` + `EuropeMapCanvas` + `DriverSlideOver`, `/driver`.
 
 - **[Setup]**: Startschema gebruikt `is_demo = true` op `driver_availability` zodat de Europa-kaart direct 12 dummy-chauffeurs toont zonder handmatig `auth.users` aan te maken.
 - **[Open verzoek -> Mens]**: `.nl` / `.eu` domein checken, `.env.local` invullen, Resend afzendadres verifiëren en voor testtransporteurs `update profiles set is_verified = true where email = '...'`.
