@@ -1,0 +1,358 @@
+/**
+ * EuroDeck — database types, handmatig synchroon gehouden met
+ * supabase/migrations/0001_init.sql t/m 0003_signature_upsert.sql.
+ *
+ * Vorm volgt `supabase gen types typescript`, zodat je dit bestand later 1-op-1
+ * kunt vervangen door gegenereerde types zonder de clients aan te passen.
+ *
+ * GEOGRAPHY-kolommen: PostgREST levert deze als hex-EWKB string terug; schrijf ze
+ * als EWKT, bijv. `SRID=4326;POINT(5.12 52.09)` (lng eerst). Gebruik `toEwktPoint()`
+ * uit `@/lib/validation/common`.
+ */
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+export type UserRole = "dealer" | "transporter";
+export type TrailerType = "single_deck" | "double_deck" | "open_multi" | "enclosed";
+export type ShipmentStatus = "open" | "matched" | "loaded" | "delivered" | "cancelled";
+export type PricingMode = "fixed" | "bid";
+export type OfferStatus = "pending" | "accepted" | "rejected" | "withdrawn";
+export type PhotoPhase = "pickup" | "dropoff";
+export type PhotoSlot =
+  | "front_left"
+  | "front_right"
+  | "rear_left"
+  | "rear_right"
+  | "dashboard_odometer"
+  | "existing_damage"
+  | "extra_damage";
+export type DocType = "authorization" | "cmr";
+export type DocLang = "nl" | "de" | "en";
+
+/** De 6 verplichte foto-slots per fase (extra_damage is optioneel/onbeperkt). */
+export const REQUIRED_PHOTO_SLOTS = [
+  "front_left",
+  "front_right",
+  "rear_left",
+  "rear_right",
+  "dashboard_odometer",
+  "existing_damage",
+] as const satisfies readonly PhotoSlot[];
+
+/** Hex-EWKB (lezen) of EWKT (schrijven) representatie van GEOGRAPHY(POINT, 4326). */
+export type GeographyPoint = string;
+
+// ---------------------------------------------------------------------------
+// Rows
+// ---------------------------------------------------------------------------
+export type ProfileRow = {
+  id: string;
+  role: UserRole;
+  company_name: string;
+  contact_name: string;
+  email: string | null;
+  phone: string | null;
+  vat_number: string | null;
+  kvk_number: string | null;
+  street: string | null;
+  postal_code: string | null;
+  city: string | null;
+  country_code: string;
+  default_signature_path: string | null;
+  is_verified: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DriverAvailabilityRow = {
+  id: string;
+  driver_id: string | null;
+  is_demo: boolean;
+  demo_company_name: string | null;
+  demo_driver_name: string | null;
+  current_label: string;
+  current_location: GeographyPoint;
+  destination_label: string | null;
+  destination_location: GeographyPoint | null;
+  free_spots: number;
+  max_weight_kg: number;
+  trailer_type: TrailerType;
+  has_winch: boolean;
+  truck_plate: string | null;
+  note: string | null;
+  is_active: boolean;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ShipmentRow = {
+  id: string;
+  reference_code: string;
+  dealer_id: string;
+  transporter_id: string | null;
+  status: ShipmentStatus;
+  vehicle_country: string;
+  license_plate: string | null;
+  vin: string | null;
+  make: string;
+  model: string;
+  color: string | null;
+  weight_kg: number | null;
+  length_mm: number | null;
+  is_running: boolean;
+  requires_winch: boolean;
+  rdw_verified: boolean;
+  pickup_company: string | null;
+  pickup_address: string;
+  pickup_city: string;
+  pickup_postal_code: string | null;
+  pickup_country: string;
+  pickup_contact_name: string | null;
+  pickup_contact_phone: string | null;
+  pickup_location: GeographyPoint;
+  pickup_window_start: string | null;
+  pickup_window_end: string | null;
+  dropoff_company: string | null;
+  dropoff_address: string;
+  dropoff_city: string;
+  dropoff_postal_code: string | null;
+  dropoff_country: string;
+  dropoff_contact_name: string | null;
+  dropoff_contact_phone: string | null;
+  dropoff_location: GeographyPoint;
+  dropoff_window_end: string | null;
+  pricing_mode: PricingMode;
+  target_price_eur: number | null;
+  agreed_price_eur: number | null;
+  sender_instructions: string | null;
+  matched_at: string | null;
+  loaded_at: string | null;
+  delivered_at: string | null;
+  cancelled_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ShipmentOfferRow = {
+  id: string;
+  shipment_id: string;
+  transporter_id: string;
+  price_eur: number;
+  proposed_pickup_at: string | null;
+  message: string | null;
+  status: OfferStatus;
+  created_at: string;
+};
+
+export type ShipmentPhotoRow = {
+  id: string;
+  shipment_id: string;
+  uploaded_by: string;
+  phase: PhotoPhase;
+  slot: PhotoSlot;
+  storage_path: string;
+  note: string | null;
+  lat: number | null;
+  lng: number | null;
+  captured_at: string;
+};
+
+export type TransportDocumentRow = {
+  id: string;
+  shipment_id: string;
+  created_by: string;
+  doc_type: DocType;
+  doc_number: string;
+  language: DocLang;
+  payload_json: Json;
+  pdf_storage_path: string | null;
+  reservations_box18: string | null;
+  special_agreements_box19: string | null;
+  pickup_sender_name: string | null;
+  pickup_sender_signature_path: string | null;
+  pickup_carrier_name: string | null;
+  pickup_carrier_signature_path: string | null;
+  pickup_signed_at: string | null;
+  pickup_lat: number | null;
+  pickup_lng: number | null;
+  dropoff_consignee_name: string | null;
+  dropoff_consignee_signature_path: string | null;
+  dropoff_signed_at: string | null;
+  dropoff_lat: number | null;
+  dropoff_lng: number | null;
+  auth_truck_plate: string | null;
+  auth_driver_full_name: string | null;
+  auth_id_note: string | null;
+  emailed_to: string[];
+  created_at: string;
+  updated_at: string;
+};
+
+// ---------------------------------------------------------------------------
+// Insert / Update helpers
+// ---------------------------------------------------------------------------
+type Simplify<T> = { [K in keyof T]: T[K] } & {};
+/** Velden in `Req` verplicht, de rest optioneel (kolommen met default of NULL). */
+type InsertOf<Row, Req extends keyof Row> = Simplify<Pick<Row, Req> & Partial<Omit<Row, Req>>>;
+
+export type ProfileInsert = InsertOf<ProfileRow, "id" | "role">;
+export type DriverAvailabilityInsert = InsertOf<
+  DriverAvailabilityRow,
+  "current_label" | "current_location" | "free_spots" | "max_weight_kg"
+>;
+export type ShipmentInsert = InsertOf<
+  ShipmentRow,
+  | "dealer_id"
+  | "make"
+  | "model"
+  | "pickup_address"
+  | "pickup_city"
+  | "pickup_location"
+  | "dropoff_address"
+  | "dropoff_city"
+  | "dropoff_location"
+>;
+export type ShipmentOfferInsert = InsertOf<ShipmentOfferRow, "shipment_id" | "transporter_id" | "price_eur">;
+export type ShipmentPhotoInsert = InsertOf<
+  ShipmentPhotoRow,
+  "shipment_id" | "uploaded_by" | "phase" | "slot" | "storage_path"
+>;
+export type TransportDocumentInsert = InsertOf<
+  TransportDocumentRow,
+  "shipment_id" | "created_by" | "doc_type" | "doc_number"
+>;
+
+type Table<Row, Insert> = {
+  Row: Row;
+  Insert: Insert;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+// ---------------------------------------------------------------------------
+// RPC return types
+// ---------------------------------------------------------------------------
+export type LiveDriver = {
+  id: string;
+  driver_id: string | null;
+  is_demo: boolean;
+  company_name: string;
+  driver_name: string;
+  current_label: string;
+  current_lat: number;
+  current_lng: number;
+  destination_label: string | null;
+  destination_lat: number | null;
+  destination_lng: number | null;
+  free_spots: number;
+  max_weight_kg: number;
+  trailer_type: TrailerType;
+  has_winch: boolean;
+  truck_plate: string | null;
+  note: string | null;
+  expires_at: string;
+  updated_at: string;
+};
+
+export type RouteShipment = {
+  id: string;
+  reference_code: string;
+  make: string;
+  model: string;
+  weight_kg: number | null;
+  is_running: boolean;
+  requires_winch: boolean;
+  pickup_city: string;
+  pickup_country: string;
+  pickup_lat: number;
+  pickup_lng: number;
+  dropoff_city: string;
+  dropoff_country: string;
+  pricing_mode: PricingMode;
+  target_price_eur: number | null;
+  distance_m: number;
+};
+
+// ---------------------------------------------------------------------------
+// Database (shape van `supabase gen types typescript`)
+// ---------------------------------------------------------------------------
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Table<ProfileRow, ProfileInsert>;
+      driver_availability: Table<DriverAvailabilityRow, DriverAvailabilityInsert>;
+      shipments: Table<ShipmentRow, ShipmentInsert>;
+      shipment_offers: Table<ShipmentOfferRow, ShipmentOfferInsert>;
+      shipment_photos: Table<ShipmentPhotoRow, ShipmentPhotoInsert>;
+      transport_documents: Table<TransportDocumentRow, TransportDocumentInsert>;
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      get_live_drivers: {
+        Args: {
+          min_lat?: number;
+          min_lng?: number;
+          max_lat?: number;
+          max_lng?: number;
+          min_spots?: number;
+          min_weight_kg?: number;
+          require_winch?: boolean;
+        };
+        Returns: LiveDriver[];
+      };
+      find_shipments_along_route: {
+        Args: { route_geojson: string; radius_meters?: number };
+        Returns: RouteShipment[];
+      };
+      accept_fixed_shipment: {
+        Args: { p_shipment_id: string };
+        Returns: ShipmentRow;
+      };
+      accept_offer: {
+        Args: { p_offer_id: string };
+        Returns: ShipmentRow;
+      };
+      transition_shipment_status: {
+        Args: { p_shipment_id: string; p_new_status: ShipmentStatus };
+        Returns: ShipmentRow;
+      };
+      current_user_role: {
+        Args: Record<PropertyKey, never>;
+        Returns: UserRole | null;
+      };
+      current_user_is_verified: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+    };
+    Enums: {
+      user_role: UserRole;
+      trailer_type: TrailerType;
+      shipment_status: ShipmentStatus;
+      pricing_mode: PricingMode;
+      offer_status: OfferStatus;
+      photo_phase: PhotoPhase;
+      photo_slot: PhotoSlot;
+      doc_type: DocType;
+      doc_lang: DocLang;
+    };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
+
+export type Tables<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
+export type TablesInsert<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Insert"];
+export type TablesUpdate<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Update"];
+export type Enums<T extends keyof Database["public"]["Enums"]> = Database["public"]["Enums"][T];
