@@ -14,7 +14,7 @@
 ### Fase 1: Fundering — Claude Code (`feat/backend-init`)
 - [x] Next.js (App Router, TS, Tailwind) initialiseren — gedaan door Antigravity op `main`. Claude Code voegde toe: `zod` (v4), `vitest` (dev) en upgradede `@supabase/ssr` naar `^0.12` (0.6 paste niet bij de geïnstalleerde `@supabase/supabase-js` 2.120). `@react-pdf/renderer`/`pdf-lib` en `resend` volgen in Fase 3.
 - [x] `supabase/migrations/0001_init.sql` + `0002_security_fixes.sql` + `0003_signature_upsert.sql` gecommit (getest op lokale Postgres 16 + PostGIS 3.4)
-- [ ] Migraties toepassen in het echte Supabase-project — **door mens**, in volgorde 0001 → 0002 → 0003
+- [x] Migraties toepassen in het echte Supabase-project — door Léon gedraaid op 19-12-2026 (0001 → 0002 → 0003, alle drie succesvol)
 - [x] `src/types/database.ts` + `src/lib/supabase/*` + auth middleware (`src/middleware.ts`) aanmaken
 - [x] `src/lib/validation/*` (Zod schemas voor profile, availability, shipment, offer, photo, doc, rdw)
 - [x] `GET /api/rdw` met graceful fallback voor niet-NL kentekens (nooit 500)
@@ -64,7 +64,7 @@
     3. `/login`: na inloggen de `?next=`-parameter volgen (middleware stuurt die mee); `?error=auth_callback` tonen als melding.
     4. `/driver`: `accept_fixed_shipment` geeft nu `Only verified transporters can accept fixed shipments` voor niet-geverifieerde accounts — toon een nette melding ("Account nog niet geverifieerd").
     5. `/shipments/new`: `GET /api/rdw` + `shipmentCreateSchema` gebruiken; voor `pickup_location`/`dropoff_location` `toEwktPoint(lat, lng)`.
-  - **[Open verzoek -> Mens]:** migraties 0001→0003 draaien in de Supabase SQL Editor; voor testtransporteurs `update profiles set is_verified = true where email = '...'`.
+  - **[Open verzoek -> Mens]:** ~~migraties 0001→0003 draaien~~ (gedaan 19-12-2026); voor testtransporteurs `update profiles set is_verified = true where email = '...'`.
 
 - **[Setup]**: Startschema gebruikt `is_demo = true` op `driver_availability` zodat de Europa-kaart direct 12 dummy-chauffeurs toont zonder handmatig `auth.users` aan te maken.
 - **[Open verzoek -> Mens]**: `.nl` / `.eu` domein checken, `.env.local` invullen en Resend afzendadres verifiëren.
