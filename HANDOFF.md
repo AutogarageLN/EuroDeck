@@ -36,7 +36,7 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 - [x] **Stap 1 — RDW massa & afmetingen.** `GET /api/rdw` geeft nu extra: `mass_ready_kg`, `max_mass_kg`, `width_mm`, `height_mm`, `wheelbase_mm`, `vehicle_type`, `body_type`, `color` (onbekend = `null`). Migratie `0004_vehicle_dimensions.sql`: `shipments.width_mm`, `height_mm`, `pickup_reference` (vrijgavecode), `pickup_contact_email`.
 - [x] **Stap 2 — Compounds/locaties.** Migratie `0005_locations.sql`: tabel `locations` (publieke catalogus `owner_id = NULL` + eigen privé-locaties), `shipments.pickup_location_id` / `dropoff_location_id`, RPC `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)`. Seed: `supabase/seed/locations.sql` (handmatig draaien; alleen openbare bronnen, `source_url` verplicht).
 - [x] **Stap 3 — Aviso + QR.** Migratie `0006_aviso_qr.sql`: `transport_documents.verification_token` / `revoked_at` / `verified_count` / `last_verified_at`, tabel `shipment_avisos` (append-only log), publieke RPC `verify_authorization(p_token)`. Afhaalmachtiging-PDF heeft nu een QR-code naar `/verify/<token>`.
-- [ ] *(Mens)* Migraties 0004, 0005, 0006 in deze volgorde draaien in de Supabase SQL Editor, daarna `supabase/seed/locations.sql`.
+- [x] *(Mens)* Migraties 0004, 0005, 0006 + `supabase/seed/locations.sql` gedraaid in Supabase (2026-12-21).
 - [ ] *(Antigravity)* UI voor onderstaande contracten.
 
 #### API-contract Fase 4 (alle fouten: `{ error, code }`)
