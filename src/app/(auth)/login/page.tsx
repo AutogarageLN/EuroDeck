@@ -124,6 +124,8 @@ function LoginFormContent() {
               role,
               company_name: companyName.trim(),
               contact_name: contactName.trim(),
+              kvk_number: kvkOrVat.trim() || null,
+              city: city.trim() || null,
             },
           },
         });

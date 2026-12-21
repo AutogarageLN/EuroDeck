@@ -39,7 +39,9 @@ function statusDotClass(status: ShipmentStatus): string {
 
 export default function ShipmentsPage() {
   const supabaseReady = isSupabaseConfigured();
-  const [shipments, setShipments] = useState<ShipmentRow[]>(DEMO_SHIPMENTS);
+  const [shipments, setShipments] = useState<ShipmentRow[]>(() =>
+    supabaseReady ? [] : DEMO_SHIPMENTS
+  );
   const [loading, setLoading] = useState(supabaseReady);
   const [statusFilter, setStatusFilter] = useState<ShipmentStatus | "all">("all");
   const [search, setSearch] = useState("");

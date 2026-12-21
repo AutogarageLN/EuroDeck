@@ -69,6 +69,14 @@ const CMR_SIGN_STATUS_LABELS: Record<CmrSignStatus, string> = {
   completed: "Volledig ondertekend",
 };
 
+function getErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  if (typeof err === "object" && err !== null && "message" in err) {
+    return String((err as { message?: unknown }).message ?? "");
+  }
+  return "";
+}
+
 async function tryGetBrowserGps(): Promise<{ lat: number; lng: number } | null> {
   if (typeof navigator === "undefined" || !navigator.geolocation) return null;
   return new Promise((resolve) => {
@@ -91,6 +99,7 @@ export default function ShipmentDetailPage() {
   const [photos, setPhotos] = useState<LocalPhotoItem[]>([]);
   const [documents, setDocuments] = useState<TransportDocumentRow[]>([]);
   const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
   const [userId, setUserId] = useState<string>("demo-user-0000");
   const [isDemoMode, setIsDemoMode] = useState(!supabaseReady);
   const [loading, setLoading] = useState(true);
@@ -175,10 +184,11 @@ export default function ShipmentDetailPage() {
       setUserId(user.id);
       const { data: prof } = await supabase
         .from("profiles")
-        .select("role, contact_name")
+        .select("role, contact_name, is_verified")
         .eq("id", user.id)
         .single();
       if (prof?.role) setUserRole(prof.role);
+      setUserIsVerified(Boolean(prof?.is_verified));
       if (prof?.contact_name) setSignerName(prof.contact_name);
 
       const { data: shipData, error: shipErr } = await supabase
@@ -306,11 +316,11 @@ export default function ShipmentDetailPage() {
       setAvisoAutoOpen(true);
       setFeedback({ type: "success", text: "Rit geaccepteerd. U kunt nu direct een aviso versturen." });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "";
+      const msg = getErrorMessage(err);
       setFeedback({
         type: "error",
-        text: /verified/i.test(msg)
-          ? "Account nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen direct accepteren."
+        text: /verified|policy/i.test(msg)
+          ? "Uw transporteursaccount is nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen direct accepteren."
           : msg || "Kon rit niet accepteren.",
       });
     } finally {
@@ -365,11 +375,11 @@ export default function ShipmentDetailPage() {
       setBidMessage("");
       setFeedback({ type: "success", text: `Bod van €${price} geplaatst.` });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "";
+      const msg = getErrorMessage(err);
       setFeedback({
         type: "error",
         text: /verified|policy/i.test(msg)
-          ? "Alleen geverifieerde transporteurs kunnen bieden."
+          ? "Uw transporteursaccount is nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen bieden."
           : msg || "Bod plaatsen mislukt.",
       });
     } finally {
@@ -419,7 +429,7 @@ export default function ShipmentDetailPage() {
     } catch (err) {
       setFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Kon bod niet accepteren.",
+        text: getErrorMessage(err) || "Kon bod niet accepteren.",
       });
     } finally {
       setActionBusy(false);
@@ -463,10 +473,7 @@ export default function ShipmentDetailPage() {
     } catch (err) {
       setFeedback({
         type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Statustransitie niet toegestaan.",
+        text: getErrorMessage(err) || "Statustransitie niet toegestaan.",
       });
     } finally {
       setActionBusy(false);
@@ -839,16 +846,17 @@ export default function ShipmentDetailPage() {
           Terug naar ritten
         </Link>
 
-        {(shipment.status === "open" || shipment.status === "matched") && (
-          <button
-            type="button"
-            disabled={actionBusy}
-            onClick={() => handleTransitionStatus("cancelled")}
-            className="h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--status-danger)] hover:border-[var(--status-danger)]"
-          >
-            Annuleren
-          </button>
-        )}
+        {(shipment.status === "open" || shipment.status === "matched") &&
+          (isDemoMode || userId === shipment.dealer_id) && (
+            <button
+              type="button"
+              disabled={actionBusy}
+              onClick={() => handleTransitionStatus("cancelled")}
+              className="h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--status-danger)] hover:border-[var(--status-danger)]"
+            >
+              Annuleren
+            </button>
+          )}
       </div>
 
       {feedback && (
@@ -1006,6 +1014,14 @@ export default function ShipmentDetailPage() {
               ? "Rit accepteren"
               : `Biedingen (${offers.length})`}
           </h2>
+
+          {!isDemoMode && userRole === "transporter" && !userIsVerified && (
+            <div className="rounded-[8px] border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 px-3.5 py-2.5 text-[12px] text-[var(--status-warning)]">
+              Uw transporteursaccount is nog niet geverifieerd. Alleen
+              geverifieerde transporteurs kunnen bieden of vaste ritten
+              accepteren.
+            </div>
+          )}
 
           {shipment.pricing_mode === "fixed" ? (
             <button

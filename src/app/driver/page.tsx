@@ -146,8 +146,42 @@ export default function DriverPage() {
         setRouteShipments(data as RouteShipment[]);
         setShipmentsAreDemo(false);
       } else {
-        setRouteShipments(DEMO_ROUTE_SHIPMENTS);
-        setShipmentsAreDemo(true);
+        // Fallback to all real open shipments so drivers can still browse open loads outside the 35km corridor
+        const { data: openData, error: openErr } = await supabase
+          .from("shipments")
+          .select(
+            "id, reference_code, make, model, weight_kg, is_running, requires_winch, pickup_city, pickup_country, dropoff_city, dropoff_country, pricing_mode, target_price_eur"
+          )
+          .eq("status", "open")
+          .order("created_at", { ascending: false })
+          .limit(30);
+
+        if (!openErr && Array.isArray(openData)) {
+          setRouteShipments(
+            openData.map((s) => ({
+              id: s.id,
+              reference_code: s.reference_code,
+              make: s.make,
+              model: s.model,
+              weight_kg: s.weight_kg,
+              is_running: s.is_running,
+              requires_winch: s.requires_winch,
+              pickup_city: s.pickup_city,
+              pickup_country: s.pickup_country,
+              pickup_lat: currentCoords.lat,
+              pickup_lng: currentCoords.lng,
+              dropoff_city: s.dropoff_city,
+              dropoff_country: s.dropoff_country,
+              pricing_mode: s.pricing_mode,
+              target_price_eur: s.target_price_eur,
+              distance_m: 0,
+            }))
+          );
+          setShipmentsAreDemo(false);
+        } else {
+          setRouteShipments([]);
+          setShipmentsAreDemo(false);
+        }
       }
     } catch {
       setRouteShipments(DEMO_ROUTE_SHIPMENTS);

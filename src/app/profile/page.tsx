@@ -190,17 +190,19 @@ export default function ProfilePage() {
             Wordt gebruikt op afhaalmachtigingen en CMR-vrachtbrieven.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)]">
-            {profile.role === "transporter" ? "Transporteur" : "Handelaar"}
-          </span>
-          {profile.is_verified && (
-            <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--status-available)]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-available)]" />
-              Geverifieerd
+        {!loading && (
+          <div className="flex items-center gap-2">
+            <span className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)]">
+              {profile.role === "transporter" ? "Transporteur" : "Handelaar"}
             </span>
-          )}
-        </div>
+            {profile.is_verified && (
+              <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--status-available)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-available)]" />
+                Geverifieerd
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {toast && (
