@@ -5,7 +5,7 @@ import { Check, Eraser, PenTool } from "lucide-react";
 
 interface SignatureCanvasProps {
   initialPreviewUrl?: string | null;
-  onSave?: (dataUrl: string) => void | Promise<void>;
+  onSave?: (dataUrl: string) => void | boolean | Promise<void | boolean>;
   saving?: boolean;
   saveLabel?: string;
   height?: number;
@@ -102,8 +102,14 @@ export function SignatureCanvas({
     const canvas = canvasRef.current;
     if (!canvas || !hasStroke || !onSave) return;
     const dataUrl = canvas.toDataURL("image/png");
-    await onSave(dataUrl);
-    setSavedFeedback(true);
+    try {
+      const result = await onSave(dataUrl);
+      if (result !== false) {
+        setSavedFeedback(true);
+      }
+    } catch {
+      setSavedFeedback(false);
+    }
   };
 
   return (

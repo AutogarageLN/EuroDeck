@@ -189,7 +189,9 @@ export default function ShipmentDetailPage() {
         .single();
       if (prof?.role) setUserRole(prof.role);
       setUserIsVerified(Boolean(prof?.is_verified));
-      if (prof?.contact_name) setSignerName(prof.contact_name);
+      if (prof?.contact_name) {
+        setSignerName((prev) => prev || prof.contact_name);
+      }
 
       const { data: shipData, error: shipErr } = await supabase
         .from("shipments")
@@ -204,10 +206,17 @@ export default function ShipmentDetailPage() {
 
       setShipment(shipData);
       setIsDemoMode(false);
-      setActivePhase(
+      const nextPhase: PhotoPhase =
         shipData.status === "loaded" || shipData.status === "delivered"
           ? "dropoff"
-          : "pickup"
+          : "pickup";
+      setActivePhase(nextPhase);
+      setActiveSignerRole((prev) =>
+        nextPhase === "dropoff"
+          ? "consignee"
+          : prev === "consignee"
+          ? "sender"
+          : prev
       );
 
       const [offersRes, photosRes, docsRes] = await Promise.all([
@@ -465,7 +474,10 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
-      if (newStatus === "loaded") setActivePhase("dropoff");
+      if (newStatus === "loaded") {
+        setActivePhase("dropoff");
+        setActiveSignerRole("consignee");
+      }
       setFeedback({
         type: "success",
         text: `Status bevestigd: ${SHIPMENT_STATUS_LABELS[newStatus]}.`,
@@ -682,22 +694,19 @@ export default function ShipmentDetailPage() {
     }
   };
 
-  const handleSignCmr = async (dataUrl: string) => {
-    if (!shipment) return;
+  const handleSignCmr = async (dataUrl: string): Promise<boolean> => {
+    if (!shipment) return false;
     if (!signerName.trim()) {
       setFeedback({
         type: "error",
         text: "Vul eerst de naam van de ondertekenaar in.",
       });
-      return;
+      return false;
     }
 
     setFeedback(null);
     setSigningSaving(true);
     try {
-      const targetPhase: PhotoPhase =
-        activeSignerRole === "consignee" ? "dropoff" : "pickup";
-
       if (isDemoMode) {
         const now = new Date().toISOString();
         const existing = latestCmr ?? {
@@ -764,7 +773,7 @@ export default function ShipmentDetailPage() {
           type: "success",
           text: "Handtekening opgeslagen (demo-modus).",
         });
-        return;
+        return true;
       }
 
       if (!latestCmr) {
@@ -772,17 +781,21 @@ export default function ShipmentDetailPage() {
           type: "error",
           text: "Maak eerst de CMR-vrachtbrief aan voordat u ondertekent.",
         });
-        return;
+        return false;
       }
 
       const coords = await tryGetBrowserGps();
+      const effectiveRole: SignerRole =
+        activePhase === "dropoff" ? "consignee" : activeSignerRole;
+      const effectivePhase: PhotoPhase =
+        effectiveRole === "consignee" ? "dropoff" : "pickup";
       const res = await fetch("/api/documents/cmr/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           document_id: latestCmr.id,
-          phase: targetPhase,
-          signer_role: activeSignerRole,
+          phase: effectivePhase,
+          signer_role: effectiveRole,
           signer_name: signerName.trim(),
           signature_data_url: dataUrl,
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
@@ -811,11 +824,13 @@ export default function ShipmentDetailPage() {
         type: "success",
         text: `Handtekening opgeslagen${statusText}.`,
       });
+      return true;
     } catch (err) {
       setFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Ondertekenen mislukt.",
+        text: getErrorMessage(err) || "Ondertekenen mislukt.",
       });
+      return false;
     } finally {
       setSigningSaving(false);
     }
