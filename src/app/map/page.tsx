@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, List, Map as MapIcon, RotateCcw, Search } from "lucide-react";
 import { DEMO_DRIVERS } from "@/components/lib/demo-data";
 import {
@@ -55,6 +55,23 @@ export default function MapPage() {
     setClientNowMs(Date.now());
   }, []);
 
+  // Debounce map movements: a click on a driver pans/fits the map, which fires
+  // `moveend`. Only refetch once the map has come to rest.
+  const boundsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const handleBoundsChange = useCallback((next: MapBounds) => {
+    if (boundsTimerRef.current) clearTimeout(boundsTimerRef.current);
+    boundsTimerRef.current = setTimeout(() => setBounds(next), 300);
+  }, []);
+  useEffect(
+    () => () => {
+      if (boundsTimerRef.current) clearTimeout(boundsTimerRef.current);
+    },
+    []
+  );
+
+  // Skeletons only on the very first load; later refetches update the list in place.
+  const hasLoadedRef = useRef(false);
+
   const fetchDrivers = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
@@ -63,7 +80,7 @@ export default function MapPage() {
       return;
     }
 
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     try {
       const { data, error } = await supabase.rpc("get_live_drivers", {
         min_lat: bounds.minLat,
@@ -83,9 +100,16 @@ export default function MapPage() {
     } catch {
       setDrivers(DEMO_DRIVERS);
     } finally {
+      hasLoadedRef.current = true;
       setLoading(false);
     }
   }, [bounds, minSpots, minWeightKg, requireWinch]);
+
+  // Latest fetchDrivers for the Realtime handler, so we subscribe only once.
+  const fetchDriversRef = useRef(fetchDrivers);
+  useEffect(() => {
+    fetchDriversRef.current = fetchDrivers;
+  }, [fetchDrivers]);
 
   useEffect(() => {
     void fetchDrivers();
@@ -106,7 +130,7 @@ export default function MapPage() {
           table: "driver_availability",
         },
         () => {
-          void fetchDrivers();
+          void fetchDriversRef.current();
         }
       )
       .subscribe();
@@ -114,7 +138,7 @@ export default function MapPage() {
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [fetchDrivers]);
+  }, []);
 
   const filteredDrivers = useMemo(() => {
     const q = regionQuery.trim().toLowerCase();
@@ -150,6 +174,10 @@ export default function MapPage() {
     setRequireWinch(false);
     setRegionQuery("");
   };
+
+  const handleSelectDriver = useCallback((driver: LiveDriver | null) => {
+    setSelectedDriver(driver);
+  }, []);
 
   return (
     <div className="relative flex h-[calc(100vh-3.25rem-3.75rem)] md:h-screen flex-col md:flex-row overflow-hidden bg-[var(--bg-canvas)]">
@@ -382,8 +410,8 @@ export default function MapPage() {
         <EuropeMapCanvas
           drivers={filteredDrivers}
           selectedDriverId={selectedDriver?.id ?? null}
-          onSelectDriver={(driver) => setSelectedDriver(driver)}
-          onBoundsChange={setBounds}
+          onSelectDriver={handleSelectDriver}
+          onBoundsChange={handleBoundsChange}
         />
 
         <DriverSlideOver
