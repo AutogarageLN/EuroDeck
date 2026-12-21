@@ -1,0 +1,88 @@
+import { z } from "zod";
+import { WEEKDAYS, toMinutes } from "@/lib/locations/opening-hours";
+import { countryCodeSchema, latitudeSchema, longitudeSchema, optionalText, requiredText } from "./common";
+
+export const locationTypeSchema = z.enum(["compound", "auction", "port_terminal", "dealer", "workshop", "other"]);
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Gebruik HH:MM");
+const timeRange = z
+  .tuple([hhmm, hhmm])
+  .refine(([from, to]) => toMinutes(from) < toMinutes(to), { message: "Eindtijd moet na begintijd liggen" });
+
+/** { mon: [["08:00","17:00"]], ..., sun: [] } — ontbrekende dag = onbekend. */
+export const openingHoursSchema = z
+  .object(Object.fromEntries(WEEKDAYS.map((d) => [d, z.array(timeRange).max(4).optional()])) as Record<
+    (typeof WEEKDAYS)[number],
+    z.ZodOptional<z.ZodArray<typeof timeRange>>
+  >)
+  .strict();
+
+/** IANA-tijdzone die de runtime kent, bijv. Europe/Amsterdam. */
+export const timeZoneSchema = z
+  .string()
+  .trim()
+  .max(64)
+  .refine(
+    (tz) => {
+      try {
+        new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    { message: "Onbekende tijdzone (gebruik bijv. Europe/Amsterdam)" },
+  );
+
+const optionalNumber = <T extends z.ZodNumber>(s: T) =>
+  z.preprocess((v) => (v === "" || v === undefined || v === null ? undefined : v), z.coerce.number().pipe(s).optional());
+
+/** GET /api/locations?q=&country=&lat=&lng=&radius_km=&type=&limit= */
+export const locationSearchQuerySchema = z
+  .object({
+    q: optionalText(100),
+    country: z.preprocess((v) => (v === "" ? undefined : v), countryCodeSchema.optional()),
+    lat: optionalNumber(latitudeSchema),
+    lng: optionalNumber(longitudeSchema),
+    radius_km: optionalNumber(z.number().min(1).max(1000)),
+    type: z.preprocess((v) => (v === "" ? undefined : v), locationTypeSchema.optional()),
+    limit: optionalNumber(z.number().int().min(1).max(50)),
+  })
+  .superRefine((v, ctx) => {
+    if ((v.lat === undefined) !== (v.lng === undefined)) {
+      ctx.addIssue({ code: "custom", path: ["lat"], message: "Geef lat én lng op" });
+    }
+    if (v.radius_km !== undefined && v.lat === undefined) {
+      ctx.addIssue({ code: "custom", path: ["radius_km"], message: "radius_km vereist lat/lng" });
+    }
+  });
+export type LocationSearchQuery = z.infer<typeof locationSearchQuerySchema>;
+
+/** POST /api/locations — eigen (privé) locatie opslaan. */
+export const locationCreateSchema = z
+  .object({
+    location_type: locationTypeSchema.default("compound"),
+    name: requiredText(200),
+    operator: optionalText(200),
+    address: requiredText(300),
+    postal_code: optionalText(20),
+    city: requiredText(120),
+    country_code: countryCodeSchema,
+    lat: latitudeSchema.optional(),
+    lng: longitudeSchema.optional(),
+    timezone: timeZoneSchema.default("Europe/Amsterdam"),
+    opening_hours: openingHoursSchema.optional(),
+    aviso_hours: z.number().int().min(0).max(336).optional(),
+    aviso_email: z.email().max(254).optional(),
+    planning_url: z.url({ protocol: /^https$/ }).max(500).optional(),
+    pickup_code_required: z.boolean().default(false),
+    pickup_code_hint: optionalText(300),
+    notes: optionalText(1000),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if ((v.lat === undefined) !== (v.lng === undefined)) {
+      ctx.addIssue({ code: "custom", path: ["lat"], message: "Geef lat én lng op" });
+    }
+  });
+export type LocationCreate = z.infer<typeof locationCreateSchema>;

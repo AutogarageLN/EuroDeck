@@ -7,3 +7,4 @@ export * from "./photo";
 export * from "./document";
 export * from "./rdw";
 export * from "./http";
+export * from "./location";

@@ -1,6 +1,6 @@
 /**
  * EuroDeck — database types, handmatig synchroon gehouden met
- * supabase/migrations/0001_init.sql t/m 0003_signature_upsert.sql.
+ * supabase/migrations/0001_init.sql t/m 0006_aviso_qr.sql.
  *
  * Vorm volgt `supabase gen types typescript`, zodat je dit bestand later 1-op-1
  * kunt vervangen door gegenereerde types zonder de clients aan te passen.
@@ -37,6 +37,8 @@ export type PhotoSlot =
   | "extra_damage";
 export type DocType = "authorization" | "cmr";
 export type DocLang = "nl" | "de" | "en";
+/** 0005 */
+export type LocationType = "compound" | "auction" | "port_terminal" | "dealer" | "workshop" | "other";
 
 /** De 6 verplichte foto-slots per fase (extra_damage is optioneel/onbeperkt). */
 export const REQUIRED_PHOTO_SLOTS = [
@@ -133,6 +135,8 @@ export type ShipmentRow = {
   /** 0004: vrijgave-/ophaalcode van de veiling of compound */
   pickup_reference?: string | null;
   pickup_location: GeographyPoint;
+  /** 0005: gekozen catalogus-/eigen locatie */
+  pickup_location_id?: string | null;
   pickup_window_start: string | null;
   pickup_window_end: string | null;
   dropoff_company: string | null;
@@ -143,6 +147,8 @@ export type ShipmentRow = {
   dropoff_contact_name: string | null;
   dropoff_contact_phone: string | null;
   dropoff_location: GeographyPoint;
+  /** 0005 */
+  dropoff_location_id?: string | null;
   dropoff_window_end: string | null;
   pricing_mode: PricingMode;
   target_price_eur: number | null;
@@ -211,6 +217,36 @@ export type TransportDocumentRow = {
   updated_at: string;
 };
 
+/** 0005: compound / veiling / terminal of eigen opgeslagen locatie. */
+export type LocationRow = {
+  id: string;
+  /** NULL = publieke EuroDeck-catalogus, anders privé van deze gebruiker. */
+  owner_id: string | null;
+  location_type: LocationType;
+  name: string;
+  operator: string | null;
+  address: string;
+  postal_code: string | null;
+  city: string;
+  country_code: string;
+  location: GeographyPoint | null;
+  timezone: string;
+  /** Zie `OpeningHours` in `@/lib/locations/opening-hours`. */
+  opening_hours: Json | null;
+  aviso_hours: number | null;
+  aviso_email: string | null;
+  planning_url: string | null;
+  pickup_code_required: boolean;
+  pickup_code_hint: string | null;
+  notes: string | null;
+  source_url: string | null;
+  verified_at: string | null;
+  is_active: boolean;
+  slug: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 // ---------------------------------------------------------------------------
 // Insert / Update helpers
 // ---------------------------------------------------------------------------
@@ -240,6 +276,7 @@ export type ShipmentPhotoInsert = InsertOf<
   ShipmentPhotoRow,
   "shipment_id" | "uploaded_by" | "phase" | "slot" | "storage_path"
 >;
+export type LocationInsert = InsertOf<LocationRow, "name" | "address" | "city" | "country_code">;
 export type TransportDocumentInsert = InsertOf<
   TransportDocumentRow,
   "shipment_id" | "created_by" | "doc_type" | "doc_number"
@@ -296,6 +333,32 @@ export type RouteShipment = {
   distance_m: number;
 };
 
+/** 0005: rij uit `search_locations`. */
+export type LocationSearchResult = {
+  id: string;
+  is_own: boolean;
+  location_type: LocationType;
+  name: string;
+  operator: string | null;
+  address: string;
+  postal_code: string | null;
+  city: string;
+  country_code: string;
+  lat: number | null;
+  lng: number | null;
+  timezone: string;
+  opening_hours: Json | null;
+  aviso_hours: number | null;
+  aviso_email: string | null;
+  planning_url: string | null;
+  pickup_code_required: boolean;
+  pickup_code_hint: string | null;
+  notes: string | null;
+  source_url: string | null;
+  verified_at: string | null;
+  distance_m: number | null;
+};
+
 // ---------------------------------------------------------------------------
 // Database (shape van `supabase gen types typescript`)
 // ---------------------------------------------------------------------------
@@ -308,6 +371,7 @@ export type Database = {
       shipment_offers: Table<ShipmentOfferRow, ShipmentOfferInsert>;
       shipment_photos: Table<ShipmentPhotoRow, ShipmentPhotoInsert>;
       transport_documents: Table<TransportDocumentRow, TransportDocumentInsert>;
+      locations: Table<LocationRow, LocationInsert>;
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -339,6 +403,18 @@ export type Database = {
         Args: { p_shipment_id: string; p_new_status: ShipmentStatus };
         Returns: ShipmentRow;
       };
+      search_locations: {
+        Args: {
+          p_query?: string | null;
+          p_country?: string | null;
+          p_lat?: number | null;
+          p_lng?: number | null;
+          p_radius_m?: number | null;
+          p_type?: LocationType | null;
+          p_limit?: number | null;
+        };
+        Returns: LocationSearchResult[];
+      };
       current_user_role: {
         Args: Record<PropertyKey, never>;
         Returns: UserRole | null;
@@ -358,6 +434,7 @@ export type Database = {
       photo_slot: PhotoSlot;
       doc_type: DocType;
       doc_lang: DocLang;
+      location_type: LocationType;
     };
     CompositeTypes: { [_ in never]: never };
   };
