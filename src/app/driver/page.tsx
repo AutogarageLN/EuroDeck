@@ -35,6 +35,7 @@ import {
   type RouteShipment,
   type TrailerType,
 } from "@/components/lib/types";
+import { expiresAtFromHours, toEwktPoint } from "@/lib/validation";
 
 type DriverTab = "availability" | "route_shipments";
 type DurationHours = 12 | 24 | 48;
@@ -272,9 +273,7 @@ export default function DriverPage() {
     setFeedback(null);
     setSaving(true);
 
-    const nextExpires = new Date(
-      Date.now() + durationHours * 3600 * 1000
-    ).toISOString();
+    const nextExpires = expiresAtFromHours(durationHours);
     setExpiresAt(nextExpires);
 
     try {
@@ -302,10 +301,10 @@ export default function DriverPage() {
         driver_id: user.id,
         is_demo: false,
         current_label: currentLabel.trim(),
-        current_location: `SRID=4326;POINT(${currentCoords.lng} ${currentCoords.lat})`,
+        current_location: toEwktPoint(currentCoords.lat, currentCoords.lng),
         destination_label: destinationLabel.trim() || null,
         destination_location: destinationCoords
-          ? `SRID=4326;POINT(${destinationCoords.lng} ${destinationCoords.lat})`
+          ? toEwktPoint(destinationCoords.lat, destinationCoords.lng)
           : null,
         free_spots: freeSpots,
         max_weight_kg: maxWeightKg,
@@ -378,12 +377,14 @@ export default function DriverPage() {
         text: `Rit ${shipment.reference_code} definitief gematcht!`,
       });
     } catch (err) {
+      const rawMsg =
+        err instanceof Error ? err.message : "";
+      const friendly = /verified/i.test(rawMsg)
+        ? "Account nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen vaste-prijs ritten direct accepteren."
+        : rawMsg || "Kon rit niet accepteren (mogelijk al gematcht).";
       setFeedback({
         type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : "Kon rit niet accepteren (mogelijk al gematcht).",
+        text: friendly,
       });
     }
   };
@@ -969,24 +970,29 @@ export default function DriverPage() {
                     )}
 
                     {/* Action Button (min 48px) */}
-                    <button
-                      type="button"
-                      disabled={alreadyAccepted}
-                      onClick={() => handleAcceptShipment(s)}
-                      className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] text-sm font-semibold transition-colors ${
-                        alreadyAccepted
-                          ? "bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 cursor-default"
-                          : s.pricing_mode === "fixed"
-                          ? "bg-[#F97316] text-white hover:bg-[#EA580C]"
-                          : "border border-[#F97316] bg-[#F97316]/15 text-[#F97316] hover:bg-[#F97316]/25"
-                      }`}
-                    >
-                      {alreadyAccepted
-                        ? "Rit geaccepteerd"
-                        : s.pricing_mode === "fixed"
-                        ? `Direct accepteren (€${s.target_price_eur ?? "-"})`
-                        : "Bod uitbrengen (Fase 3 ritpagina)"}
-                    </button>
+                    {s.pricing_mode === "fixed" ? (
+                      <button
+                        type="button"
+                        disabled={alreadyAccepted}
+                        onClick={() => handleAcceptShipment(s)}
+                        className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] text-sm font-semibold transition-colors ${
+                          alreadyAccepted
+                            ? "bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40 cursor-default"
+                            : "bg-[#F97316] text-white hover:bg-[#EA580C]"
+                        }`}
+                      >
+                        {alreadyAccepted
+                          ? "Rit geaccepteerd"
+                          : `Direct accepteren (€${s.target_price_eur ?? "-"})`}
+                      </button>
+                    ) : (
+                      <Link
+                        href={`/shipments/${encodeURIComponent(s.id)}`}
+                        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#F97316] bg-[#F97316]/15 text-sm font-semibold text-[#F97316] transition-colors hover:bg-[#F97316]/25"
+                      >
+                        Bod uitbrengen &amp; rit bekijken
+                      </Link>
+                    )}
                   </article>
                 );
               })}
