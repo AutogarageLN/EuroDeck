@@ -6,7 +6,9 @@ import { rdwQuerySchema } from "@/lib/validation/rdw";
 
 /**
  * GET /api/rdw?plate=XX123Y[&country=NL]
- * 200 → { found: true, plate, make, model, kerb_weight_kg, length_mm, fuel_type, first_registration }
+ * 200 → { found: true, plate, make, model, kerb_weight_kg, mass_ready_kg, max_mass_kg,
+ *         length_mm, width_mm, height_mm, wheelbase_mm, vehicle_type, body_type, color,
+ *         fuel_type, first_registration }   (onbekende waarden zijn null)
  * 200 → { found: false, plate }   (buitenlands/onbekend kenteken of RDW onbereikbaar; nooit 500)
  * 400 → ongeldige query, 401 → geen sessie
  */

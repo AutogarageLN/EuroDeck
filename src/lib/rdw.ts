@@ -22,6 +22,22 @@ export type RdwFound = {
   kerb_weight_kg: number | null;
   /** RDW levert lengte in cm; hier omgerekend naar mm */
   length_mm: number | null;
+  /** breedte (cm → mm) */
+  width_mm: number | null;
+  /** hoogte_voertuig (cm → mm) */
+  height_mm: number | null;
+  /** wielbasis (cm → mm) */
+  wheelbase_mm: number | null;
+  /** massa_rijklaar (kg): leeg + bestuurder + brandstof */
+  mass_ready_kg: number | null;
+  /** toegestane_maximum_massa_voertuig (kg) */
+  max_mass_kg: number | null;
+  /** voertuigsoort, bijv. "Personenauto" of "Bedrijfsauto" */
+  vehicle_type: string | null;
+  /** inrichting, bijv. "hatchback", "stationwagen", "gesloten opbouw" */
+  body_type: string | null;
+  /** eerste_kleur, bijv. "GRIJS" → "Grijs" */
+  color: string | null;
   fuel_type: string | null;
   /** ISO-datum YYYY-MM-DD van datum_eerste_toelating */
   first_registration: string | null;
@@ -35,6 +51,14 @@ type RdwVehicleRecord = {
   handelsbenaming?: string;
   massa_ledig_voertuig?: string;
   lengte?: string;
+  breedte?: string;
+  hoogte_voertuig?: string;
+  wielbasis?: string;
+  massa_rijklaar?: string;
+  toegestane_maximum_massa_voertuig?: string;
+  voertuigsoort?: string;
+  inrichting?: string;
+  eerste_kleur?: string;
   datum_eerste_toelating?: string;
 };
 type RdwFuelRecord = { brandstof_omschrijving?: string; brandstof_volgnummer?: string };
@@ -54,6 +78,19 @@ function toInt(v: string | undefined): number | null {
   if (v === undefined || v === "") return null;
   const n = Number.parseInt(v, 10);
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** RDW-maten staan in cm; 0 of leeg = onbekend. */
+function cmToMm(v: string | undefined): number | null {
+  const cm = toInt(v);
+  return cm === null ? null : cm * 10;
+}
+
+/** "Niet geregistreerd" / "N.v.t." / leeg → null, anders getrimd. */
+function cleanText(v: string | undefined): string | null {
+  const t = (v ?? "").trim();
+  if (!t || /^(niet geregistreerd|n\.?v\.?t\.?|onbekend)$/i.test(t)) return null;
+  return t;
 }
 
 /** "20150617" → "2015-06-17" */
@@ -107,7 +144,6 @@ export async function lookupRdw(rawPlate: string, options: RdwLookupOptions = {}
   const v = vehicles?.[0];
   if (!v || !v.merk) return { found: false, plate };
 
-  const lengthCm = toInt(v.lengte);
   const primaryFuel =
     fuels?.find((f) => f.brandstof_volgnummer === "1")?.brandstof_omschrijving ?? fuels?.[0]?.brandstof_omschrijving;
 
@@ -117,7 +153,18 @@ export async function lookupRdw(rawPlate: string, options: RdwLookupOptions = {}
     make: titleCase(v.merk),
     model: (v.handelsbenaming ?? "").trim(),
     kerb_weight_kg: toInt(v.massa_ledig_voertuig),
-    length_mm: lengthCm === null ? null : lengthCm * 10,
+    length_mm: cmToMm(v.lengte),
+    width_mm: cmToMm(v.breedte),
+    height_mm: cmToMm(v.hoogte_voertuig),
+    wheelbase_mm: cmToMm(v.wielbasis),
+    mass_ready_kg: toInt(v.massa_rijklaar),
+    max_mass_kg: toInt(v.toegestane_maximum_massa_voertuig),
+    vehicle_type: cleanText(v.voertuigsoort),
+    body_type: cleanText(v.inrichting),
+    color: (() => {
+      const c = cleanText(v.eerste_kleur);
+      return c ? c.charAt(0).toUpperCase() + c.slice(1).toLowerCase() : null;
+    })(),
     fuel_type: primaryFuel ? primaryFuel.trim() : null,
     first_registration: parseRdwDate(v.datum_eerste_toelating),
   };

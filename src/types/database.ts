@@ -95,6 +95,11 @@ export type DriverAvailabilityRow = {
   updated_at: string;
 };
 
+/**
+ * Kolommen uit migratie 0004+ zijn in het type optioneel (`?:`) zodat bestaande
+ * object-literals in de UI (demo-data, optimistic updates) blijven compileren.
+ * De database levert ze altijd mee (NULL als leeg).
+ */
 export type ShipmentRow = {
   id: string;
   reference_code: string;
@@ -109,6 +114,10 @@ export type ShipmentRow = {
   color: string | null;
   weight_kg: number | null;
   length_mm: number | null;
+  /** 0004 */
+  width_mm?: number | null;
+  /** 0004 */
+  height_mm?: number | null;
   is_running: boolean;
   requires_winch: boolean;
   rdw_verified: boolean;
@@ -119,6 +128,10 @@ export type ShipmentRow = {
   pickup_country: string;
   pickup_contact_name: string | null;
   pickup_contact_phone: string | null;
+  /** 0004: zakelijk e-mailadres ophaalpunt (aviso-ontvanger) */
+  pickup_contact_email?: string | null;
+  /** 0004: vrijgave-/ophaalcode van de veiling of compound */
+  pickup_reference?: string | null;
   pickup_location: GeographyPoint;
   pickup_window_start: string | null;
   pickup_window_end: string | null;

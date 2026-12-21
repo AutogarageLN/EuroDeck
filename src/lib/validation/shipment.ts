@@ -21,6 +21,8 @@ const addressSchema = z.object({
   country: countryCodeSchema.default("NL"),
   contact_name: optionalText(200),
   contact_phone: optionalText(40),
+  /** Alleen gebruikt voor pickup (aviso-ontvanger); zakelijk adres van het ophaalpunt. */
+  contact_email: z.email().max(254).optional(),
   lat: latitudeSchema,
   lng: longitudeSchema,
 });
@@ -40,6 +42,10 @@ export const shipmentCreateSchema = z
     color: optionalText(40),
     weight_kg: z.number().int().min(400).max(15000).optional(),
     length_mm: z.number().int().min(1500).max(12000).optional(),
+    width_mm: z.number().int().min(1000).max(3000).optional(),
+    height_mm: z.number().int().min(800).max(4000).optional(),
+    /** Vrijgave-/ophaalcode van veiling of compound (0004). */
+    pickup_reference: optionalText(80),
     is_running: z.boolean().default(true),
     requires_winch: z.boolean().default(false),
     rdw_verified: z.boolean().default(false),
