@@ -4,8 +4,15 @@ import { z } from "zod";
 export type Parsed<T> = { ok: true; data: T } | { ok: false; response: NextResponse };
 
 function badRequest(error: z.ZodError): NextResponse {
+  const first = error.issues[0];
+  const where = first?.path.length ? `${first.path.join(".")}: ` : "";
   return NextResponse.json(
-    { error: "invalid_request", issues: z.flattenError(error).fieldErrors },
+    {
+      // Leesbare melding voor de UI (toont `error` direct); `code` blijft stabiel.
+      error: `Ongeldige invoer — ${where}${first?.message ?? "controleer de velden"}`,
+      code: "invalid_request",
+      issues: z.flattenError(error).fieldErrors,
+    },
     { status: 400 },
   );
 }
@@ -16,7 +23,7 @@ export async function parseJsonBody<S extends z.ZodType>(request: Request, schem
   try {
     body = await request.json();
   } catch {
-    return { ok: false, response: NextResponse.json({ error: "invalid_json" }, { status: 400 }) };
+    return { ok: false, response: NextResponse.json({ error: "Ongeldige JSON in request body", code: "invalid_json" }, { status: 400 }) };
   }
   const result = schema.safeParse(body);
   return result.success ? { ok: true, data: result.data } : { ok: false, response: badRequest(result.error) };
