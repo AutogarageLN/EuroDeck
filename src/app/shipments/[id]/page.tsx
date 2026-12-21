@@ -65,6 +65,30 @@ const LINEAR_STEPS: ShipmentStatus[] = [
 ];
 
 type SignerRole = "sender" | "carrier" | "consignee";
+type CmrSignStatus =
+  | "draft"
+  | "pickup_partially_signed"
+  | "pickup_signed"
+  | "completed";
+
+const CMR_SIGN_STATUS_LABELS: Record<CmrSignStatus, string> = {
+  draft: "Concept",
+  pickup_partially_signed: "Laden deels ondertekend (1/2)",
+  pickup_signed: "Laden volledig ondertekend (2/2)",
+  completed: "Volledig ondertekend (laden & lossen)",
+};
+
+async function tryGetBrowserGps(): Promise<{ lat: number; lng: number } | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return null;
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: 2500, maximumAge: 60_000 }
+    );
+  });
+}
 
 export default function ShipmentDetailPage() {
   const params = useParams<{ id: string }>();
@@ -246,6 +270,11 @@ export default function ShipmentDetailPage() {
   }, [photos]);
 
   // Strict 6-photo + signature gate booleans (ANTIGRAVITY.md rule 6)
+  const cmrHasAnySignature = Boolean(
+    latestCmr?.pickup_sender_signature_path ||
+      latestCmr?.pickup_carrier_signature_path ||
+      latestCmr?.dropoff_consignee_signature_path
+  );
   const pickupSignaturesReady = Boolean(
     latestCmr?.pickup_sender_signature_path &&
       latestCmr?.pickup_carrier_signature_path
@@ -531,28 +560,27 @@ export default function ShipmentDetailPage() {
         }),
       });
 
-      if (res.status === 404) {
-        setFeedback({
-          type: "error",
-          text: "POST /api/documents/authorization wordt door Claude Code in Fase 3 opgeleverd.",
-        });
-        return;
-      }
-
-      const body = (await res.json()) as {
+      const body = (await res.json().catch(() => null)) as {
         doc_number?: string;
         signed_url?: string;
         error?: string;
-      };
-      if (!res.ok) throw new Error(body.error ?? "Genereren mislukt.");
+        code?: string;
+      } | null;
+      if (!res.ok) {
+        const fallback =
+          res.status === 403
+            ? "Geen toegang of rit niet gevonden (alleen de handelaar kan een machtiging maken)."
+            : "Genereren mislukt.";
+        throw new Error(body?.error ?? fallback);
+      }
 
       await loadData();
       setAuthOpen(false);
       setFeedback({
         type: "success",
-        text: `Afhaalmachtiging ${body.doc_number ?? ""} gegenereerd!`,
+        text: `Afhaalmachtiging ${body?.doc_number ?? ""} gegenereerd!`,
       });
-      if (body.signed_url) window.open(body.signed_url, "_blank", "noopener");
+      if (body?.signed_url) window.open(body.signed_url, "_blank", "noopener");
     } catch (err) {
       setFeedback({
         type: "error",
@@ -631,24 +659,26 @@ export default function ShipmentDetailPage() {
         }),
       });
 
-      if (res.status === 404) {
-        setFeedback({
-          type: "error",
-          text: "POST /api/documents/cmr wordt door Claude Code in Fase 3 opgeleverd.",
-        });
-        return;
-      }
-
-      const body = (await res.json()) as {
+      const body = (await res.json().catch(() => null)) as {
         doc_number?: string;
         signed_url?: string;
         error?: string;
-      };
-      if (!res.ok) throw new Error(body.error ?? "CMR genereren mislukt.");
+        code?: string;
+      } | null;
+      if (!res.ok) {
+        if (res.status === 409 && body?.code === "cmr_already_signed") {
+          await loadData();
+        }
+        const fallback =
+          res.status === 403
+            ? "Geen toegang tot deze rit of niet gevonden."
+            : "CMR genereren mislukt.";
+        throw new Error(body?.error ?? fallback);
+      }
       await loadData();
       setFeedback({
         type: "success",
-        text: `Digitale CMR ${body.doc_number ?? ""} gegenereerd.`,
+        text: `Digitale CMR ${body?.doc_number ?? ""} gegenereerd.`,
       });
     } catch (err) {
       setFeedback({
@@ -753,6 +783,8 @@ export default function ShipmentDetailPage() {
         return;
       }
 
+      const coords = await tryGetBrowserGps();
+
       const res = await fetch("/api/documents/cmr/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -762,23 +794,34 @@ export default function ShipmentDetailPage() {
           signer_role: activeSignerRole,
           signer_name: signerName.trim(),
           signature_data_url: dataUrl,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         }),
       });
 
-      if (res.status === 404) {
-        setFeedback({
-          type: "error",
-          text: "POST /api/documents/cmr/sign wordt door Claude Code in Fase 3 opgeleverd.",
-        });
-        return;
+      const body = (await res.json().catch(() => null)) as {
+        document_id?: string;
+        signed_url?: string;
+        status?: CmrSignStatus;
+        error?: string;
+        code?: string;
+      } | null;
+      if (!res.ok) {
+        const fallback =
+          res.status === 403
+            ? "Geen toegang tot dit CMR-document of niet gevonden."
+            : "Ondertekenen mislukt.";
+        throw new Error(body?.error ?? fallback);
       }
-
-      const body = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? "Ondertekenen mislukt.");
       await loadData();
+      const statusText =
+        body?.status && CMR_SIGN_STATUS_LABELS[body.status]
+          ? ` — ${CMR_SIGN_STATUS_LABELS[body.status]}`
+          : "";
       setFeedback({
         type: "success",
-        text: `Handtekening opgeslagen en CMR-PDF bijgewerkt.`,
+        text: `Handtekening opgeslagen en CMR-PDF bijgewerkt${statusText}${
+          coords ? " (incl. GPS)" : ""
+        }.`,
       });
     } catch (err) {
       setFeedback({
@@ -1326,10 +1369,11 @@ export default function ShipmentDetailPage() {
                 </label>
                 <textarea
                   rows={3}
+                  disabled={cmrHasAnySignature}
                   value={box18}
                   onChange={(e) => setBox18(e.target.value)}
                   placeholder="Bijv. steenslag motorkap, lichte kras velg LV, of 'Geen zichtbare schade geconstateerd'."
-                  className="w-full rounded-[10px] border border-[#263554] bg-[#1A2742] p-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F59E0B] focus:outline-none"
+                  className="w-full rounded-[10px] border border-[#263554] bg-[#1A2742] p-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F59E0B] focus:outline-none disabled:opacity-60"
                 />
               </div>
 
@@ -1339,25 +1383,34 @@ export default function ShipmentDetailPage() {
                 </label>
                 <textarea
                   rows={3}
+                  disabled={cmrHasAnySignature}
                   value={box19}
                   onChange={(e) => setBox19(e.target.value)}
                   placeholder="Bijv. 2 sleutels + kentekenbewijs + COC meegeleverd."
-                  className="w-full rounded-[10px] border border-[#263554] bg-[#1A2742] p-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
+                  className="w-full rounded-[10px] border border-[#263554] bg-[#1A2742] p-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none disabled:opacity-60"
                 />
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={actionBusy}
-              onClick={handleGenerateCmr}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-[#263554] bg-[#1A2742] px-5 text-sm font-semibold text-[#F8FAFC] hover:border-[#F97316]"
-            >
-              <FileText className="h-4 w-4 text-[#F97316]" />
-              {latestCmr
-                ? `CMR bijwerken (${latestCmr.doc_number})`
-                : "Digitale CMR aanmaken"}
-            </button>
+            {cmrHasAnySignature ? (
+              <div className="inline-flex items-center gap-2 rounded-[10px] border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-xs font-semibold text-[#10B981]">
+                <Lock className="h-4 w-4" />
+                CMR ({latestCmr?.doc_number}) is vergrendeld na ondertekening
+                (immutable snapshot).
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={actionBusy}
+                onClick={handleGenerateCmr}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-[#263554] bg-[#1A2742] px-5 text-sm font-semibold text-[#F8FAFC] hover:border-[#F97316]"
+              >
+                <FileText className="h-4 w-4 text-[#F97316]" />
+                {latestCmr
+                  ? `CMR bijwerken (${latestCmr.doc_number})`
+                  : "Digitale CMR aanmaken"}
+              </button>
+            )}
           </div>
 
           {/* Digital Signature Capture */}

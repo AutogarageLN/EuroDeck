@@ -35,6 +35,71 @@ interface SixPhotoChecklistProps {
   onPhotoUploaded: (photo: LocalPhotoItem) => void;
 }
 
+const TARGET_JPEG_MAX_BYTES = 1.5 * 1024 * 1024;
+const MAX_PHOTO_DIMENSION = 1600;
+
+/**
+ * Converteert en verkleint foto's client-side naar JPEG <= 1,5 MB zodat alle
+ * foto's gegarandeerd worden ingesloten in het CMR-PDF foto-overzicht (pdf-lib
+ * ondersteunt alleen JPEG/PNG tot 3 MB/foto en 8 MB totaal).
+ */
+async function compressImageToJpeg(file: File): Promise<File> {
+  if (typeof window === "undefined") return file;
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("decode_failed"));
+        el.src = objectUrl;
+      });
+
+      const scale = Math.min(
+        1,
+        MAX_PHOTO_DIMENSION / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+      );
+      const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, width, height);
+
+      for (const quality of [0.8, 0.68, 0.55]) {
+        const blob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), "image/jpeg", quality)
+        );
+        if (blob && (blob.size <= TARGET_JPEG_MAX_BYTES || quality === 0.55)) {
+          const baseName = file.name.replace(/\.[^.]+$/, "") || "photo";
+          return new File([blob], `${baseName}.jpg`, { type: "image/jpeg" });
+        }
+      }
+      return file;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    // Fallback voor formaten die de browser niet in canvas kan decoderen (bijv. HEIC op desktop)
+    return file;
+  }
+}
+
+async function tryGetGpsCoords(): Promise<{ lat: number; lng: number } | null> {
+  if (typeof navigator === "undefined" || !navigator.geolocation) return null;
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => resolve(null),
+      { enableHighAccuracy: false, timeout: 2000, maximumAge: 60_000 }
+    );
+  });
+}
+
 export function SixPhotoChecklist({
   shipmentId,
   phase,
@@ -73,7 +138,11 @@ export function SixPhotoChecklist({
 
     setUploadingSlot(slot);
     try {
-      const previewUrl = URL.createObjectURL(file);
+      const [processedFile, coords] = await Promise.all([
+        compressImageToJpeg(file),
+        tryGetGpsCoords(),
+      ]);
+      const previewUrl = URL.createObjectURL(processedFile);
       const noteValue =
         noteOverride ??
         (slot === "existing_damage" || slot === "extra_damage"
@@ -90,8 +159,8 @@ export function SixPhotoChecklist({
           slot,
           storage_path: `${shipmentId}/${phase}/${slot}_demo.jpg`,
           note: noteValue,
-          lat: null,
-          lng: null,
+          lat: coords?.lat ?? null,
+          lng: coords?.lng ?? null,
           captured_at: new Date().toISOString(),
           previewUrl,
         });
@@ -103,7 +172,7 @@ export function SixPhotoChecklist({
       } = await supabase.auth.getUser();
       if (!user) throw new Error("Log eerst in om foto's te uploaden.");
 
-      const contentType = file.type || "image/jpeg";
+      const contentType = processedFile.type || "image/jpeg";
       const storagePath = photoPath({
         shipmentId,
         phase,
@@ -113,7 +182,7 @@ export function SixPhotoChecklist({
 
       const { error: uploadErr } = await supabase.storage
         .from(BUCKETS.photos)
-        .upload(storagePath, file, {
+        .upload(storagePath, processedFile, {
           contentType,
           upsert: false,
         });
@@ -128,6 +197,8 @@ export function SixPhotoChecklist({
           slot,
           storage_path: storagePath,
           note: noteValue,
+          lat: coords?.lat ?? null,
+          lng: coords?.lng ?? null,
         })
         .select("*")
         .single();

@@ -85,18 +85,19 @@ export function EmailDocumentModal({
         }),
       });
 
-      if (res.status === 404) {
-        setErrorMsg(
-          "Het e-mail endpoint (POST /api/shipments/[id]/email) wordt door Claude Code in Fase 3 opgeleverd."
-        );
-        return;
-      }
+      const body = (await res.json().catch(() => null)) as {
+        error?: string;
+        code?: string;
+      } | null;
 
       if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        throw new Error(body?.error ?? "Versturen via Resend mislukt.");
+        const fallback =
+          res.status === 403
+            ? "Geen toegang tot dit document of deze rit."
+            : res.status === 503
+            ? "E-mailservice (Resend) is nog niet geconfigureerd."
+            : "Versturen via Resend mislukt.";
+        throw new Error(body?.error ?? fallback);
       }
 
       setSuccessMsg(
