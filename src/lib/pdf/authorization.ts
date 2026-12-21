@@ -6,6 +6,7 @@
 import type { DocLang, ProfileRow, ShipmentRow } from "@/types/database";
 import { A4, COLORS, MARGIN, createDoc, drawFooters, drawImageFit, drawLines, drawText, embedImage, joinLines, wrapText } from "./layout";
 import { AUTH_DISCLAIMERS, DICT, formatDateTime } from "./i18n";
+import { drawQrCode } from "./qr";
 
 export type AuthorizationPayload = {
   schema: "eurodeck.authorization.v1";
@@ -28,6 +29,8 @@ export type AuthorizationPayload = {
     vehicle_country: string;
   };
   principal_signature_included: boolean;
+  /** 0006: publieke verificatiepagina (QR-code op de PDF); ontbreekt bij oudere documenten. */
+  verification_url?: string;
   disclaimer: string;
 };
 
@@ -42,6 +45,7 @@ export type AuthorizationPayloadInput = {
   driverFullName: string;
   idNote?: string;
   hasPrincipalSignature: boolean;
+  verificationUrl?: string;
 };
 
 /** Standaard geldig tot einde afhaalvenster, anders 14 dagen na uitgifte. */
@@ -89,6 +93,7 @@ export function buildAuthorizationPayload(input: AuthorizationPayloadInput): Aut
       vehicle_country: s.vehicle_country,
     },
     principal_signature_included: input.hasPrincipalSignature,
+    ...(input.verificationUrl ? { verification_url: input.verificationUrl } : {}),
     disclaimer: AUTH_DISCLAIMERS[input.language],
   };
 }
@@ -177,6 +182,20 @@ export async function renderAuthorizationPdf(payload: AuthorizationPayload, prin
   drawText(page, `${payload.principal.contact_name} · ${payload.principal.company_name}`, {
     x: MARGIN + sigW + 14, y: y - sigH, font: fonts.regular, size: 9,
   });
+
+  // QR-verificatie (rechts naast de handtekening)
+  if (payload.verification_url) {
+    const qrSize = 92;
+    const qrX = A4.width - MARGIN - qrSize;
+    const qrY = y - qrSize - 10;
+    drawQrCode(page, payload.verification_url, { x: qrX, y: qrY, size: qrSize });
+    const textW = 150;
+    const textX = qrX - textW - 8;
+    drawText(page, t.verifyTitle, { x: textX, y: y - 14, font: fonts.bold, size: 9 });
+    drawLines(page, wrapText(t.verifyHint, fonts.regular, 8, textW), {
+      x: textX, top: y - 20, font: fonts.regular, size: 8, lineHeight: 10, color: COLORS.muted,
+    });
+  }
 
   drawFooters(pdf, fonts, payload.disclaimer, payload.doc_number, t.page);
   return pdf.save();

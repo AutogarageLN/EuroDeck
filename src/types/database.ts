@@ -186,6 +186,7 @@ export type ShipmentPhotoRow = {
   captured_at: string;
 };
 
+/** Kolommen uit 0006 zijn optioneel in het type (zie opmerking bij ShipmentRow). */
 export type TransportDocumentRow = {
   id: string;
   shipment_id: string;
@@ -213,8 +214,36 @@ export type TransportDocumentRow = {
   auth_driver_full_name: string | null;
   auth_id_note: string | null;
   emailed_to: string[];
+  /** 0006: geheim token voor QR-verificatie (64 hex). */
+  verification_token?: string;
+  /** 0006 */
+  revoked_at?: string | null;
+  /** 0006 */
+  verified_count?: number;
+  /** 0006 */
+  last_verified_at?: string | null;
   created_at: string;
   updated_at: string;
+};
+
+/** 0006: log van verstuurde aviso's (append-only). */
+export type AvisoStatus = "sent" | "failed";
+export type ShipmentAvisoRow = {
+  id: string;
+  shipment_id: string;
+  location_id: string | null;
+  authorization_document_id: string | null;
+  sent_by: string;
+  language: DocLang;
+  recipients: string[];
+  planned_pickup_at: string;
+  truck_plate: string | null;
+  driver_full_name: string | null;
+  note: string | null;
+  status: AvisoStatus;
+  provider_message_id: string | null;
+  error_message: string | null;
+  created_at: string;
 };
 
 /** 0005: compound / veiling / terminal of eigen opgeslagen locatie. */
@@ -276,6 +305,10 @@ export type ShipmentPhotoInsert = InsertOf<
   ShipmentPhotoRow,
   "shipment_id" | "uploaded_by" | "phase" | "slot" | "storage_path"
 >;
+export type ShipmentAvisoInsert = InsertOf<
+  ShipmentAvisoRow,
+  "shipment_id" | "sent_by" | "recipients" | "planned_pickup_at" | "status"
+>;
 export type LocationInsert = InsertOf<LocationRow, "name" | "address" | "city" | "country_code">;
 export type TransportDocumentInsert = InsertOf<
   TransportDocumentRow,
@@ -333,6 +366,36 @@ export type RouteShipment = {
   distance_m: number;
 };
 
+/** 0006: resultaat van `verify_authorization` (publiek, zonder contactgegevens). */
+export type AuthorizationVerificationStatus =
+  | "valid"
+  | "expired"
+  | "revoked"
+  | "cancelled"
+  | "already_collected"
+  | "invalid"
+  | "not_found";
+export type AuthorizationVerification = {
+  status: AuthorizationVerificationStatus;
+  doc_number: string | null;
+  reference_code: string | null;
+  issued_at: string | null;
+  valid_until: string | null;
+  revoked_at: string | null;
+  principal_company: string | null;
+  carrier_company: string | null;
+  driver_full_name: string | null;
+  truck_plate: string | null;
+  vehicle_make: string | null;
+  vehicle_model: string | null;
+  vehicle_plate: string | null;
+  vehicle_vin_last6: string | null;
+  pickup_company: string | null;
+  pickup_city: string | null;
+  pickup_country: string | null;
+  verified_count: number | null;
+};
+
 /** 0005: rij uit `search_locations`. */
 export type LocationSearchResult = {
   id: string;
@@ -372,6 +435,7 @@ export type Database = {
       shipment_photos: Table<ShipmentPhotoRow, ShipmentPhotoInsert>;
       transport_documents: Table<TransportDocumentRow, TransportDocumentInsert>;
       locations: Table<LocationRow, LocationInsert>;
+      shipment_avisos: Table<ShipmentAvisoRow, ShipmentAvisoInsert>;
     };
     Views: { [_ in never]: never };
     Functions: {
@@ -402,6 +466,10 @@ export type Database = {
       transition_shipment_status: {
         Args: { p_shipment_id: string; p_new_status: ShipmentStatus };
         Returns: ShipmentRow;
+      };
+      verify_authorization: {
+        Args: { p_token: string };
+        Returns: AuthorizationVerification[];
       };
       search_locations: {
         Args: {

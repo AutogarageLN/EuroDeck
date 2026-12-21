@@ -227,6 +227,22 @@ describe("authorization", () => {
     expect(doc.getPageCount()).toBe(1);
   });
 
+  it("zet de verificatie-URL in de payload en tekent een QR-code", async () => {
+    const url = "https://eurodeck.example/verify/" + "a".repeat(64);
+    const payload = buildAuthorizationPayload({
+      docNumber: "AUTH-20261221-QRQRQRQR", language: "de", now: NOW, shipment, dealer, transporter,
+      truckPlate: "WX1234A", driverFullName: "Piotr Kowalski", hasPrincipalSignature: false, verificationUrl: url,
+    });
+    expect(payload.verification_url).toBe(url);
+    const withQr = await renderAuthorizationPdf(payload, null);
+    const { verification_url: _omit, ...legacy } = payload;
+    void _omit;
+    const withoutQr = await renderAuthorizationPdf(legacy, null);
+    expect((await PDFDocument.load(withQr)).getPageCount()).toBe(1);
+    // QR = honderden extra vectorvlakjes → duidelijk groter bestand
+    expect(withQr.byteLength).toBeGreaterThan(withoutQr.byteLength + 1000);
+  });
+
   it("valt terug op 14 dagen geldigheid zonder afhaalvenster", () => {
     const p = buildAuthorizationPayload({
       docNumber: "A", language: "nl", now: NOW, shipment: { ...shipment, pickup_window_end: null }, dealer, transporter: null,

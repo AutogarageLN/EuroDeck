@@ -4,8 +4,8 @@
 
 ## Huidige Status
 - **Fase:** **MVP v1 compleet op `main` — Matte Enterprise B2B SaaS UI (Donker + Licht) doorgevoerd**
-- **Laatste update door:** Antigravity (Frontend Lead — Matte Enterprise Redesign)
-- **Actieve branches:** `main` (volledige MVP + Matte Enterprise UI)
+- **Laatste update door:** Claude Code (Backend — Fase 4: voertuigdata, compounds, aviso + QR)
+- **Actieve branches:** `main` (volledige MVP + Matte Enterprise UI), `claude/project-thread-mwe6ok` (Fase 4 backend, PR open)
 
 ---
 
@@ -31,10 +31,46 @@
 - [x] `POST /api/documents/authorization`, `POST /api/documents/cmr`, `POST /api/documents/cmr/sign`, `GET /api/documents/[id]/download`, `POST /api/shipments/[id]/email` (`pdf-lib` + Resend, 42/42 Vitest tests).
 - [ ] *(Mens)* Live end-to-end test ingelogd tegen Supabase + Resend + Vercel deploy.
 
+### Fase 4 Backend — Claude Code (`claude/project-thread-mwe6ok`)
+Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
+- [x] **Stap 1 — RDW massa & afmetingen.** `GET /api/rdw` geeft nu extra: `mass_ready_kg`, `max_mass_kg`, `width_mm`, `height_mm`, `wheelbase_mm`, `vehicle_type`, `body_type`, `color` (onbekend = `null`). Migratie `0004_vehicle_dimensions.sql`: `shipments.width_mm`, `height_mm`, `pickup_reference` (vrijgavecode), `pickup_contact_email`.
+- [x] **Stap 2 — Compounds/locaties.** Migratie `0005_locations.sql`: tabel `locations` (publieke catalogus `owner_id = NULL` + eigen privé-locaties), `shipments.pickup_location_id` / `dropoff_location_id`, RPC `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)`. Seed: `supabase/seed/locations.sql` (handmatig draaien; alleen openbare bronnen, `source_url` verplicht).
+- [x] **Stap 3 — Aviso + QR.** Migratie `0006_aviso_qr.sql`: `transport_documents.verification_token` / `revoked_at` / `verified_count` / `last_verified_at`, tabel `shipment_avisos` (append-only log), publieke RPC `verify_authorization(p_token)`. Afhaalmachtiging-PDF heeft nu een QR-code naar `/verify/<token>`.
+- [ ] *(Mens)* Migraties 0004, 0005, 0006 in deze volgorde draaien in de Supabase SQL Editor, daarna `supabase/seed/locations.sql`.
+- [ ] *(Antigravity)* UI voor onderstaande contracten.
+
+#### API-contract Fase 4 (alle fouten: `{ error, code }`)
+- `GET /api/rdw?plate=` → `{ found: true, plate, make, model, kerb_weight_kg, mass_ready_kg, max_mass_kg, length_mm, width_mm, height_mm, wheelbase_mm, vehicle_type, body_type, color, fuel_type, first_registration }` of `{ found: false, plate }`.
+- Ritformulier (`shipmentCreateSchema`, directe insert blijft werken): nieuwe optionele velden `width_mm` (1000–3000), `height_mm` (800–4000), `pickup_reference` (≤80), `pickup.contact_email` → kolom `pickup_contact_email`, en `pickup_location_id` / `dropoff_location_id` (uuid uit `/api/locations`).
+- `GET /api/locations?q=&country=&lat=&lng=&radius_km=&type=&limit=` → `{ locations: LocationSearchResult[] }` (type in `src/types/database.ts`; `is_own`, `lat`/`lng` kunnen `null` zijn, `distance_m` alleen met lat/lng). `type` ∈ `compound|auction|port_terminal|dealer|workshop|other`.
+- `POST /api/locations` body `LocationCreate` (`src/lib/validation/location.ts`: `name, address, city, country_code` verplicht; optioneel `lat/lng, timezone, opening_hours, aviso_hours, aviso_email, planning_url (https), pickup_code_required, pickup_code_hint, notes, operator, postal_code, location_type`) → `201 { location_id }`, `409 duplicate_location`.
+  - `opening_hours`: `{ "mon": [["07:30","16:30"]], ..., "sat": [], "sun": [] }` (ontbrekende dag = onbekend, `[]` = dicht).
+- `GET /api/shipments/[id]/aviso` → `{ suggested_recipients: string[], location: {...}|null, authorization: { document_id, doc_number, truck_plate, driver_full_name }|null, avisos: ShipmentAvisoRow[] }`.
+- `POST /api/shipments/[id]/aviso` body `{ planned_pickup_at (ISO+tz), language?: nl|de|en, recipients?: string[1..5], truck_plate?, driver_full_name?, note?, force?: boolean }`
+  → `201 { aviso_id, status: "sent", recipients, timing: { lead_hours, required_hours, too_late, open_state }, planning_url }`
+  · `409 invalid_status` (rit niet `matched`) · `409 aviso_too_late` / `409 location_closed` (met `timing`; toon waarschuwing en bied "Toch versturen" → zelfde body met `force: true`) · `422 no_recipient` · `502 email_failed` · `503 email_not_configured`.
+- `POST /api/documents/authorization` → nu ook `verification_url` in de 201-respons.
+- `POST /api/documents/[id]/revoke` (geen body, alleen dealer, alleen machtigingen) → `{ document_id, revoked_at }` · `409 already_revoked`.
+- `GET /api/verify/[token]` — **publiek, geen sessie** → `AuthorizationVerification`: `{ status: valid|expired|revoked|cancelled|already_collected|invalid|not_found, doc_number, reference_code, issued_at, valid_until, principal_company, carrier_company, driver_full_name, truck_plate, vehicle_make, vehicle_model, vehicle_plate, vehicle_vin_last6, pickup_company, pickup_city, pickup_country, verified_count }`. `400 invalid_token`.
+
+#### Vervolgtaak Antigravity (Fase 4 UI)
+1. **`/shipments/new`:** RDW-autofill uitbreiden met `width_mm`, `height_mm`, `mass_ready_kg`/`kerb_weight_kg`, `color`. Ophaaladres: zoekveld dat eerst `/api/locations?q=` toont (badge "Compound"/"Eigen"), bij keuze adresvelden + `pickup_location_id` vullen en openingstijden/aviso-termijn tonen; anders bestaande Mapbox-autocomplete. Velden `pickup_reference` en `pickup.contact_email` toevoegen. Optioneel "Bewaar als eigen locatie" → `POST /api/locations`.
+2. **Na acceptatie** (`accept_fixed_shipment` / `accept_offer` gelukt) en op `/shipments/[id]` bij status `matched`: venster "Aviso versturen" voorgevuld met `GET /api/shipments/[id]/aviso` (ontvangers, chauffeur/kenteken uit machtiging), datum/tijd-keuze, 409-waarschuwing met "Toch versturen", historie uit `avisos`, link naar `planning_url` als die er is.
+3. **Nieuwe publieke pagina `/verify/[token]`** (geen login, mobiel-first, groot statusblok groen/rood): haalt `GET /api/verify/[token]` op en toont status + chauffeur, vrachtwagenkenteken, voertuig, geldig tot. Teksten NL/DE/EN.
+4. **`/documents`:** knop "Machtiging intrekken" (dealer) → `POST /api/documents/[id]/revoke`.
+5. Type-noot: nieuwe kolommen staan als optioneel (`?:`) in `ShipmentRow` / `TransportDocumentRow` zodat bestaande demo-data compileert; vul ze gerust in.
+
 ---
 
 ## Besluiten & Verzoeken Log
 *(Nieuwste bovenaan)*
+
+- **[Claude Code — Fase 4 backend]** (`claude/project-thread-mwe6ok`):
+  - **Locatiecatalogus** wordt zelf opgebouwd uit openbare bronnen (website van de locatie zelf, `source_url` verplicht); niets overgenomen van TransConnect. Seed bevat nu 2 locaties met bron (BLG AutoTerminal Bremerhaven, ATC Pick-up Weeze), coördinaten nog `NULL` en `verified_at` leeg tot iemand ze heeft gecheckt.
+  - **Aviso** gaat vanuit EuroDeck (Resend), `reply_to` = e-mail van de verzender, geen bijlage; elke poging wordt gelogd in `shipment_avisos`.
+  - **QR-verificatie** via geheim 256-bit token; `verify_authorization` is `SECURITY DEFINER` en geeft alleen gegevens die al op de machtiging staan (geen e-mail/telefoon/KvK/handtekeningen). Elke scan verhoogt `verified_count`.
+  - Nieuwe dependency: `qrcode` (+ `@types/qrcode`), QR wordt als vector in pdf-lib getekend.
+  - Env: `NEXT_PUBLIC_APP_URL` moet in productie de echte domeinnaam zijn, anders wijst de QR-code naar localhost.
 
 - **[Antigravity — Matte Enterprise UI Redesign]** (`main`):
   - **Kaartlibrary:** gekozen voor **`leaflet` + CartoDB Dark Matter / Positron** op `/map` (geen betaalde Mapbox-tiles nodig; wisselt direct tussen donkere en lichte cartografie op basis van `ThemeProvider`). `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` blijft optioneel gebruikt voor adres-autocomplete (`AddressAutocomplete.tsx`) en reverse geocoding (`europe-cities.ts`) met directe Europese steden-fallback.

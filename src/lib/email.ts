@@ -16,7 +16,7 @@ export function escapeHtml(s: string): string {
 }
 
 /** Geen CR/LF in onderwerpregels (header-injectie). */
-function oneLine(s: string): string {
+export function oneLine(s: string): string {
   return s.replace(/[\r\n]+/g, " ").trim();
 }
 
@@ -67,7 +67,8 @@ export type SendEmailInput = {
   subject: string;
   html: string;
   text: string;
-  attachment: { filename: string; content: Uint8Array };
+  /** Optioneel: aviso-mails hebben geen bijlage. */
+  attachment?: { filename: string; content: Uint8Array };
   replyTo?: string | null;
   idempotencyKey?: string;
 };
@@ -86,7 +87,9 @@ export async function sendEmail(input: SendEmailInput, fetchImpl: typeof fetch =
     html: input.html,
     text: input.text,
     ...(input.replyTo ? { reply_to: input.replyTo } : {}),
-    attachments: [{ filename: input.attachment.filename, content: Buffer.from(input.attachment.content).toString("base64") }],
+    ...(input.attachment
+      ? { attachments: [{ filename: input.attachment.filename, content: Buffer.from(input.attachment.content).toString("base64") }] }
+      : {}),
   };
 
   try {

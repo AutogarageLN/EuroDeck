@@ -74,6 +74,10 @@ Tabellen (volledige SQL in `supabase/migrations/0001_init.sql`):
 - `accept_fixed_shipment(p_shipment_id)`
 - `accept_offer(p_offer_id)`
 - `transition_shipment_status(p_shipment_id, p_new_status)`
+- `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)` (0005, compounds/locaties)
+- `verify_authorization(p_token)` (0006, publiek: QR-check afhaalmachtiging)
+
+Extra tabellen (Fase 4): `locations` (0005), `shipment_avisos` (0006). Volledig API-contract Fase 4: zie `HANDOFF.md`.
 
 ## 5. Storage Buckets & Padconventie (alle 3 private)
 - `shipment-photos`: `{shipment_id}/{phase}/{slot}_{uuid}.jpg`

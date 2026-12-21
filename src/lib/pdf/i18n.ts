@@ -148,6 +148,8 @@ type Dict = {
   noDefaultSignature: string;
   contact: string;
   vat: string;
+  verifyTitle: string;
+  verifyHint: string;
 };
 
 export const DICT: Record<DocLang, Dict> = {
@@ -211,6 +213,8 @@ export const DICT: Record<DocLang, Dict> = {
     noDefaultSignature: "Geen standaard handtekening ingesteld",
     contact: "Contact",
     vat: "Btw-nr.",
+    verifyTitle: "Echtheid controleren",
+    verifyHint: "Scan de QR-code om te controleren of deze machtiging geldig is en niet is ingetrokken.",
   },
   de: {
     cmrTitle: "CMR — Internationaler Frachtbrief",
@@ -272,6 +276,8 @@ export const DICT: Record<DocLang, Dict> = {
     noDefaultSignature: "Keine Standardunterschrift hinterlegt",
     contact: "Kontakt",
     vat: "USt-IdNr.",
+    verifyTitle: "Echtheit prüfen",
+    verifyHint: "QR-Code scannen, um zu prüfen, ob diese Vollmacht gültig ist und nicht widerrufen wurde.",
   },
   en: {
     cmrTitle: "CMR — International consignment note",
@@ -333,6 +339,8 @@ export const DICT: Record<DocLang, Dict> = {
     noDefaultSignature: "No default signature on file",
     contact: "Contact",
     vat: "VAT no.",
+    verifyTitle: "Verify authenticity",
+    verifyHint: "Scan the QR code to check that this authorization is valid and has not been revoked.",
   },
 };
 

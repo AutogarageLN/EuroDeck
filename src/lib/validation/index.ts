@@ -8,3 +8,4 @@ export * from "./document";
 export * from "./rdw";
 export * from "./http";
 export * from "./location";
+export * from "./aviso";
