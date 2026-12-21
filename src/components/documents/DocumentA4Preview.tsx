@@ -134,6 +134,11 @@ export function DocumentA4Preview({
     const copy = AUTH_COPY[previewLang];
     return (
       <div className="eurodeck-a4-print mx-auto w-full max-w-[760px] rounded-[8px] border border-[#D4D4D8] bg-[var(--pdf-paper)] p-7 sm:p-10 text-[#18181B]">
+        {doc.revoked_at && (
+          <div className="mb-4 border-2 border-[#DC2626] bg-[#FEF2F2] px-3 py-2 text-center text-[12px] font-bold uppercase tracking-wider text-[#DC2626]">
+            INGETROKKEN / REVOKED — {formatUtc(doc.revoked_at)}
+          </div>
+        )}
         {/* Header */}
         <div className="flex items-start justify-between border-b-2 border-[#18181B] pb-4">
           <div>

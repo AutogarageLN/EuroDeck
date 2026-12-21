@@ -28,7 +28,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
 
-  const isAuthRoute = pathname?.startsWith("/login");
+  const isStandalone =
+    pathname?.startsWith("/login") || pathname?.startsWith("/verify");
   const isEdgeToEdge = pathname === "/map";
 
   const handleSignOut = async () => {
@@ -39,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.push("/login");
   };
 
-  if (isAuthRoute) {
+  if (isStandalone) {
     return (
       <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         {children}

@@ -17,6 +17,7 @@ import {
   shipmentCreateSchema,
   toEwktPoint,
 } from "@/lib/validation";
+import type { LocationSearchResult } from "@/types/database";
 
 const VEHICLE_COUNTRIES = [
   { code: "NL", label: "Nederland (NL) — RDW" },
@@ -36,7 +37,13 @@ interface RdwApiResponse {
   make?: string | null;
   model?: string | null;
   kerb_weight_kg?: number | null;
+  mass_ready_kg?: number | null;
   length_mm?: number | null;
+  width_mm?: number | null;
+  height_mm?: number | null;
+  color?: string | null;
+  vehicle_type?: string | null;
+  body_type?: string | null;
   fuel_type?: string | null;
   first_registration?: string | null;
 }
@@ -86,6 +93,12 @@ function NewShipmentFormContent() {
   const [color, setColor] = useState("");
   const [weightKg, setWeightKg] = useState("");
   const [lengthMm, setLengthMm] = useState("");
+  const [widthMm, setWidthMm] = useState("");
+  const [heightMm, setHeightMm] = useState("");
+  const [pickupReference, setPickupReference] = useState("");
+  const [selectedPickupLocation, setSelectedPickupLocation] =
+    useState<LocationSearchResult | null>(null);
+
   const [isRunning, setIsRunning] = useState(true);
   const [requiresWinch, setRequiresWinch] = useState(false);
   const [rdwVerified, setRdwVerified] = useState(false);
@@ -96,6 +109,7 @@ function NewShipmentFormContent() {
   } | null>(null);
 
   const [pickup, setPickup] = useState<AddressValue>({
+    location_id: null,
     company: "",
     address: "",
     city: initialPickupCity.city,
@@ -103,6 +117,7 @@ function NewShipmentFormContent() {
     country: initialPickupCity.country,
     contact_name: "",
     contact_phone: "",
+    contact_email: "",
     lat: initialPickupCity.lat,
     lng: initialPickupCity.lng,
   });
@@ -178,12 +193,29 @@ function NewShipmentFormContent() {
       if (data.found) {
         if (data.make) setMake(data.make);
         if (data.model) setModel(data.model);
-        if (data.kerb_weight_kg) setWeightKg(String(data.kerb_weight_kg));
+        const resolvedWeight = data.mass_ready_kg ?? data.kerb_weight_kg;
+        if (resolvedWeight) setWeightKg(String(resolvedWeight));
         if (data.length_mm) setLengthMm(String(data.length_mm));
+        if (data.width_mm) setWidthMm(String(data.width_mm));
+        if (data.height_mm) setHeightMm(String(data.height_mm));
+        if (data.color) setColor(data.color);
         setRdwVerified(true);
+
+        const details = [
+          data.vehicle_type,
+          data.body_type,
+          data.fuel_type,
+          data.kerb_weight_kg ? `ledig ${data.kerb_weight_kg} kg` : null,
+          data.mass_ready_kg ? `rijklaar ${data.mass_ready_kg} kg` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+
         setRdwNotice({
           type: "found",
-          text: `RDW gevonden: ${data.make ?? ""} ${data.model ?? ""}`.trim(),
+          text: `RDW gevonden: ${data.make ?? ""} ${data.model ?? ""}${
+            details ? ` (${details})` : ""
+          }`.trim(),
         });
       } else {
         setRdwNotice({
@@ -220,6 +252,9 @@ function NewShipmentFormContent() {
       color: color.trim() || undefined,
       weight_kg: weightKg.trim() ? Number(weightKg) : undefined,
       length_mm: lengthMm.trim() ? Number(lengthMm) : undefined,
+      width_mm: widthMm.trim() ? Number(widthMm) : undefined,
+      height_mm: heightMm.trim() ? Number(heightMm) : undefined,
+      pickup_reference: pickupReference.trim() || undefined,
       is_running: isRunning,
       requires_winch: requiresWinch,
       rdw_verified: vehicleCountry === "NL" ? rdwVerified : false,
@@ -231,6 +266,7 @@ function NewShipmentFormContent() {
         country: pickup.country,
         contact_name: pickup.contact_name.trim() || undefined,
         contact_phone: pickup.contact_phone.trim() || undefined,
+        contact_email: pickup.contact_email?.trim() || undefined,
         lat: pickup.lat,
         lng: pickup.lng,
       },
@@ -257,8 +293,7 @@ function NewShipmentFormContent() {
 
     if (!parsed.success) {
       setErrorMsg(
-        parsed.error.issues[0]?.message ??
-          "Controleer de verplichte velden."
+        parsed.error.issues[0]?.message ?? "Controleer de verplichte velden."
       );
       return;
     }
@@ -286,6 +321,10 @@ function NewShipmentFormContent() {
               color: v.color ?? null,
               weight_kg: v.weight_kg ?? null,
               length_mm: v.length_mm ?? null,
+              width_mm: v.width_mm ?? null,
+              height_mm: v.height_mm ?? null,
+              pickup_reference: v.pickup_reference ?? null,
+              pickup_location_id: pickup.location_id ?? null,
               is_running: v.is_running,
               requires_winch: v.requires_winch,
               rdw_verified: v.rdw_verified,
@@ -296,6 +335,7 @@ function NewShipmentFormContent() {
               pickup_country: v.pickup.country,
               pickup_contact_name: v.pickup.contact_name ?? null,
               pickup_contact_phone: v.pickup.contact_phone ?? null,
+              pickup_contact_email: v.pickup.contact_email ?? null,
               pickup_location: toEwktPoint(v.pickup.lat, v.pickup.lng),
               pickup_window_start: v.pickup_window_start ?? null,
               pickup_window_end: v.pickup_window_end ?? null,
@@ -340,6 +380,11 @@ function NewShipmentFormContent() {
         color: v.color ?? null,
         weight_kg: v.weight_kg ?? null,
         length_mm: v.length_mm ?? null,
+        width_mm: v.width_mm ?? null,
+        height_mm: v.height_mm ?? null,
+        pickup_reference: v.pickup_reference ?? null,
+        pickup_location_id: pickup.location_id ?? null,
+        pickup_contact_email: v.pickup.contact_email ?? null,
         is_running: v.is_running,
         requires_winch: v.requires_winch,
         rdw_verified: v.rdw_verified,
@@ -409,8 +454,8 @@ function NewShipmentFormContent() {
           Nieuwe rit aanmaken
         </h1>
         <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
-          NL-kenteken via RDW auto-fill of handmatige invoer voor import uit
-          DE/BE/FR.
+          NL-kenteken via RDW auto-fill (incl. afmetingen &amp; gewicht) of
+          handmatige import-invoer.
         </p>
       </div>
 
@@ -525,7 +570,8 @@ function NewShipmentFormContent() {
                 className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
             </div>
-            <div className="sm:col-span-3">
+
+            <div className="sm:col-span-4">
               <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
                 VIN / Chassisnummer
               </label>
@@ -538,35 +584,7 @@ function NewShipmentFormContent() {
                 className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums uppercase text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
             </div>
-            <div className="sm:col-span-1">
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Gewicht (kg)
-              </label>
-              <input
-                type="number"
-                min={400}
-                max={15000}
-                value={weightKg}
-                onChange={(e) => setWeightKg(e.target.value)}
-                placeholder="1850"
-                className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-              />
-            </div>
-            <div className="sm:col-span-1">
-              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                Lengte (mm)
-              </label>
-              <input
-                type="number"
-                min={1500}
-                max={12000}
-                value={lengthMm}
-                onChange={(e) => setLengthMm(e.target.value)}
-                placeholder="4710"
-                className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-              />
-            </div>
-            <div className="sm:col-span-1">
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
                 Kleur
               </label>
@@ -575,8 +593,68 @@ function NewShipmentFormContent() {
                 value={color}
                 onChange={(e) => setColor(e.target.value)}
                 placeholder="Zwart"
-                className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
+            </div>
+
+            {/* Weight & Full Dimensions (0004) */}
+            <div className="sm:col-span-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  Gewicht (kg)
+                </label>
+                <input
+                  type="number"
+                  min={400}
+                  max={15000}
+                  value={weightKg}
+                  onChange={(e) => setWeightKg(e.target.value)}
+                  placeholder="1850"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  Lengte (mm)
+                </label>
+                <input
+                  type="number"
+                  min={1500}
+                  max={12000}
+                  value={lengthMm}
+                  onChange={(e) => setLengthMm(e.target.value)}
+                  placeholder="4710"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  Breedte (mm)
+                </label>
+                <input
+                  type="number"
+                  min={1000}
+                  max={3000}
+                  value={widthMm}
+                  onChange={(e) => setWidthMm(e.target.value)}
+                  placeholder="1830"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  Hoogte (mm)
+                </label>
+                <input
+                  type="number"
+                  min={800}
+                  max={4000}
+                  value={heightMm}
+                  onChange={(e) => setHeightMm(e.target.value)}
+                  placeholder="1440"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
@@ -625,12 +703,44 @@ function NewShipmentFormContent() {
           </div>
         </section>
 
-        {/* 2. Ophaaladres */}
+        {/* 2. Ophaaladres (met Compounds & Eigen Locaties catalogus) */}
         <AddressAutocomplete
           title="2. Ophaaladres"
           value={pickup}
           onChange={setPickup}
+          enableLocationsCatalog
+          showContactEmail
+          onLocationSelected={setSelectedPickupLocation}
         />
+
+        {/* Vrijgave- / ophaalcode (0004) */}
+        <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="pickup-reference"
+              className="text-[13px] font-semibold text-[var(--text-primary)]"
+            >
+              Vrijgave- / ophaalcode (veiling of compound)
+            </label>
+            {selectedPickupLocation?.pickup_code_required && (
+              <span className="text-[11px] font-medium text-[var(--status-warning)]">
+                Vereist door {selectedPickupLocation.name}
+              </span>
+            )}
+          </div>
+          <input
+            id="pickup-reference"
+            type="text"
+            maxLength={80}
+            value={pickupReference}
+            onChange={(e) => setPickupReference(e.target.value)}
+            placeholder={
+              selectedPickupLocation?.pickup_code_hint ||
+              "Bijv. BCA-88421, AUTO1-code of terminalreferentie"
+            }
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
+          />
+        </section>
 
         {/* 3. Afleveradres */}
         <AddressAutocomplete

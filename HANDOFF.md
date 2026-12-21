@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **MVP v1 compleet op `main` — Matte Enterprise B2B SaaS UI (Donker + Licht) doorgevoerd**
-- **Laatste update door:** Claude Code (Backend — Fase 4: voertuigdata, compounds, aviso + QR)
-- **Actieve branches:** `main` (volledige MVP + Matte Enterprise UI), `claude/project-thread-mwe6ok` (Fase 4 backend, PR open)
+- **Fase:** **Fase 4 compleet op `main`** (RDW afmetingen, compounds/locaties, aviso-mail + QR-verificatie — backend + frontend)
+- **Laatste update door:** Antigravity (Frontend Lead — Fase 4 UI)
+- **Actieve branches:** `main` (Fase 1–4 compleet)
 
 ---
 
@@ -37,7 +37,7 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 - [x] **Stap 2 — Compounds/locaties.** Migratie `0005_locations.sql`: tabel `locations` (publieke catalogus `owner_id = NULL` + eigen privé-locaties), `shipments.pickup_location_id` / `dropoff_location_id`, RPC `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)`. Seed: `supabase/seed/locations.sql` (handmatig draaien; alleen openbare bronnen, `source_url` verplicht).
 - [x] **Stap 3 — Aviso + QR.** Migratie `0006_aviso_qr.sql`: `transport_documents.verification_token` / `revoked_at` / `verified_count` / `last_verified_at`, tabel `shipment_avisos` (append-only log), publieke RPC `verify_authorization(p_token)`. Afhaalmachtiging-PDF heeft nu een QR-code naar `/verify/<token>`.
 - [x] *(Mens)* Migraties 0004, 0005, 0006 + `supabase/seed/locations.sql` gedraaid in Supabase (2026-12-21).
-- [ ] *(Antigravity)* UI voor onderstaande contracten.
+- [x] *(Antigravity)* UI voor onderstaande contracten (alle 4 Fase 4 UI-taken op `main`).
 
 #### API-contract Fase 4 (alle fouten: `{ error, code }`)
 - `GET /api/rdw?plate=` → `{ found: true, plate, make, model, kerb_weight_kg, mass_ready_kg, max_mass_kg, length_mm, width_mm, height_mm, wheelbase_mm, vehicle_type, body_type, color, fuel_type, first_registration }` of `{ found: false, plate }`.
@@ -64,6 +64,13 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 
 ## Besluiten & Verzoeken Log
 *(Nieuwste bovenaan)*
+
+- **[Antigravity — Fase 4 UI afgerond]** (`main`):
+  - **`/shipments/new` + `AddressAutocomplete.tsx`:** RDW-autofill uitgebreid met `width_mm`, `height_mm`, `mass_ready_kg`/`kerb_weight_kg`, `color` (+ weergave voertuigsoort/inrichting/brandstof). Ophaaladres zoekt eerst in `GET /api/locations?q=` met badges `"Compound"` / `"Eigen"`, toont openingstijden, aanmeldtermijn (`aviso_hours`), `pickup_code_hint` en `planning_url`, vult `pickup_location_id` & `pickup_contact_email`, voegt `pickup_reference` (vrijgavecode) toe, en biedt *"Bewaar als eigen locatie"* (`POST /api/locations`).
+  - **`/shipments/[id]` + `AvisoPanel.tsx`:** Aviso-sectie bij `status === "matched"` (en opent automatisch direct na `accept_fixed_shipment` / `accept_offer`), voorgevuld via `GET /api/shipments/[id]/aviso`, met `409 aviso_too_late` / `location_closed` waarschuwing + *"Toch versturen"* (`force: true`), historie uit `avisos` en externe `planning_url`-link. Toont nu ook `width_mm`/`height_mm`/`pickup_reference` en QR-verificatielinks.
+  - **Publieke poortpagina `/verify/[token]`:** geen login nodig, mobiel-first, groot groen/amber/rood statusblok via `GET /api/verify/[token]`, alle machtigingsgegevens (chauffeur, kenteken, voertuig, VIN laatste 6, opdrachtgever/vervoerder, geldig tot, aantal controles) in **NL / DE / EN** + Donker/Licht-schakelaar.
+  - **`/documents` + `DocumentA4Preview.tsx`:** knop *"Machtiging intrekken"* (dealer, met 2-staps bevestiging) → `POST /api/documents/[id]/revoke`, `"Ingetrokken"` statusbadge in de lijst en `INGETROKKEN / REVOKED`-banner op de witte A4-preview + QR-check link.
+  - **Getest:** `npm run typecheck` (0 errors), `npm run lint` (0 warnings), `npm test` (59/59 groen), `npm run build` (22 routes + middleware).
 
 - **[Claude Code — Fase 4 backend]** (`claude/project-thread-mwe6ok`):
   - **Locatiecatalogus** wordt zelf opgebouwd uit openbare bronnen (website van de locatie zelf, `source_url` verplicht); niets overgenomen van TransConnect. Seed bevat nu 2 locaties met bron (BLG AutoTerminal Bremerhaven, ATC Pick-up Weeze), coördinaten nog `NULL` en `verified_at` leeg tot iemand ze heeft gecheckt.

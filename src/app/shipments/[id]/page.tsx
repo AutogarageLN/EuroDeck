@@ -33,6 +33,7 @@ import {
   type TransportDocumentRow,
   type UserRole,
 } from "@/components/lib/types";
+import { AvisoPanel } from "@/components/shipments/AvisoPanel";
 import { EmailDocumentModal } from "@/components/shipments/EmailDocumentModal";
 import {
   SixPhotoChecklist,
@@ -120,6 +121,7 @@ export default function ShipmentDetailPage() {
 
   const [emailModalDoc, setEmailModalDoc] =
     useState<TransportDocumentRow | null>(null);
+  const [avisoAutoOpen, setAvisoAutoOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     const loadFromDemo = () => {
@@ -291,7 +293,8 @@ export default function ShipmentDetailPage() {
           agreed_price_eur: shipment.target_price_eur,
           matched_at: new Date().toISOString(),
         });
-        setFeedback({ type: "success", text: "Rit geaccepteerd (demo-modus)." });
+        setAvisoAutoOpen(true);
+        setFeedback({ type: "success", text: "Rit geaccepteerd (demo-modus). Verstuur nu eventueel direct een aviso." });
         return;
       }
 
@@ -300,7 +303,8 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
-      setFeedback({ type: "success", text: "Rit geaccepteerd." });
+      setAvisoAutoOpen(true);
+      setFeedback({ type: "success", text: "Rit geaccepteerd. U kunt nu direct een aviso versturen." });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       setFeedback({
@@ -393,9 +397,10 @@ export default function ShipmentDetailPage() {
             status: o.id === offer.id ? "accepted" : "rejected",
           }))
         );
+        setAvisoAutoOpen(true);
         setFeedback({
           type: "success",
-          text: `Bod van €${offer.price_eur} geaccepteerd.`,
+          text: `Bod van €${offer.price_eur} geaccepteerd. Verstuur nu eventueel direct een aviso.`,
         });
         return;
       }
@@ -406,9 +411,10 @@ export default function ShipmentDetailPage() {
       if (error) throw error;
       if (data) setShipment(data);
       await loadData();
+      setAvisoAutoOpen(true);
       setFeedback({
         type: "success",
-        text: `Bod van €${offer.price_eur} geaccepteerd.`,
+        text: `Bod van €${offer.price_eur} geaccepteerd. U kunt nu direct een aviso versturen.`,
       });
     } catch (err) {
       setFeedback({
@@ -886,6 +892,23 @@ export default function ShipmentDetailPage() {
               {shipment.weight_kg && (
                 <span className="tabular-nums">{shipment.weight_kg} kg</span>
               )}
+              {(shipment.length_mm || shipment.width_mm || shipment.height_mm) && (
+                <span className="tabular-nums">
+                  {[
+                    shipment.length_mm ? `L ${shipment.length_mm}` : null,
+                    shipment.width_mm ? `B ${shipment.width_mm}` : null,
+                    shipment.height_mm ? `H ${shipment.height_mm}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" × ")}{" "}
+                  mm
+                </span>
+              )}
+              {shipment.pickup_reference && (
+                <span className="tabular-nums font-medium text-[var(--text-primary)]">
+                  Vrijgavecode: {shipment.pickup_reference}
+                </span>
+              )}
               <span>{shipment.is_running ? "Rijdend" : "Niet-rijdend"}</span>
               {shipment.requires_winch && (
                 <span className="text-[var(--status-warning)] font-medium">
@@ -1065,6 +1088,17 @@ export default function ShipmentDetailPage() {
             </div>
           )}
         </section>
+      )}
+
+      {/* Aviso versturen (wanneer gematched) */}
+      {shipment.status === "matched" && (
+        <AvisoPanel
+          shipmentId={shipment.id}
+          pickupCountry={shipment.pickup_country}
+          pickupContactEmail={shipment.pickup_contact_email}
+          isDemoMode={isDemoMode}
+          defaultOpen={avisoAutoOpen}
+        />
       )}
 
       {/* Afhaalmachtiging (NL / DE / EN) */}
@@ -1522,6 +1556,20 @@ export default function ShipmentDetailPage() {
                       {doc.doc_type === "cmr" ? "CMR" : "Machtiging"} ·{" "}
                       {doc.language}
                     </span>
+                    {doc.revoked_at && (
+                      <span className="rounded-[5px] bg-[var(--status-danger)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-danger)]">
+                        Ingetrokken
+                      </span>
+                    )}
+                    {doc.doc_type === "authorization" && doc.verification_token && (
+                      <Link
+                        href={`/verify/${encodeURIComponent(doc.verification_token)}`}
+                        target="_blank"
+                        className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                      >
+                        QR-check
+                      </Link>
+                    )}
                   </div>
                   {doc.emailed_to.length > 0 && (
                     <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">

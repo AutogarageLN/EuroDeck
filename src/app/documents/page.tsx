@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Download, Mail, Printer, Search } from "lucide-react";
+import { Ban, Download, Mail, Printer, QrCode, Search } from "lucide-react";
 import { DocumentA4Preview } from "@/components/documents/DocumentA4Preview";
 import { DEMO_DOCUMENTS, DEMO_SHIPMENTS } from "@/components/lib/demo-data";
 import {
@@ -15,6 +15,7 @@ import type {
   DocType,
   ShipmentRow,
   TransportDocumentRow,
+  UserRole,
 } from "@/components/lib/types";
 import { EmailDocumentModal } from "@/components/shipments/EmailDocumentModal";
 
@@ -60,6 +61,9 @@ function DocumentsPageContent() {
   const [emailModalDoc, setEmailModalDoc] =
     useState<TransportDocumentRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
+  const [revoking, setRevoking] = useState(false);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
@@ -83,16 +87,18 @@ function DocumentsPageContent() {
           return;
         }
 
-        const [docsRes, shipsRes] = await Promise.all([
+        const [docsRes, shipsRes, profRes] = await Promise.all([
           supabase
             .from("transport_documents")
             .select("*")
             .order("created_at", { ascending: false })
             .limit(150),
           supabase.from("shipments").select("*").limit(150),
+          supabase.from("profiles").select("role").eq("id", user.id).single(),
         ]);
 
         if (!cancelled) {
+          if (profRes.data?.role) setUserRole(profRes.data.role);
           if (!docsRes.error && Array.isArray(docsRes.data)) {
             setDocuments(docsRes.data);
             setIsDemoMode(false);
@@ -150,8 +156,67 @@ function DocumentsPageContent() {
   useEffect(() => {
     if (selectedDoc) {
       setPreviewLang(selectedDoc.language);
+      setConfirmRevokeId(null);
     }
   }, [selectedDoc]);
+
+  const handleRevokeAuthorization = async (doc: TransportDocumentRow) => {
+    setRevoking(true);
+    setNotice(null);
+    try {
+      if (isDemoMode || doc.id.startsWith("demo-")) {
+        const nowIso = new Date().toISOString();
+        setDocuments((prev) =>
+          prev.map((d) =>
+            d.id === doc.id ? { ...d, revoked_at: nowIso } : d
+          )
+        );
+        setConfirmRevokeId(null);
+        setNotice(`Machtiging ${doc.doc_number} ingetrokken (demo-modus).`);
+        return;
+      }
+
+      const res = await fetch(`/api/documents/${doc.id}/revoke`, {
+        method: "POST",
+      });
+      const body = (await res.json().catch(() => null)) as {
+        revoked_at?: string;
+        error?: string;
+        code?: string;
+      } | null;
+
+      if (!res.ok) {
+        if (res.status === 409 && body?.code === "already_revoked") {
+          const nowIso = new Date().toISOString();
+          setDocuments((prev) =>
+            prev.map((d) =>
+              d.id === doc.id
+                ? { ...d, revoked_at: d.revoked_at ?? nowIso }
+                : d
+            )
+          );
+        }
+        throw new Error(body?.error ?? "Intrekken van machtiging mislukt.");
+      }
+
+      const revokedAt = body?.revoked_at ?? new Date().toISOString();
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === doc.id ? { ...d, revoked_at: revokedAt } : d
+        )
+      );
+      setConfirmRevokeId(null);
+      setNotice(
+        `Machtiging ${doc.doc_number} is ingetrokken. De QR-verificatie toont nu direct ongeldig.`
+      );
+    } catch (err) {
+      setNotice(
+        err instanceof Error ? err.message : "Kon machtiging niet intrekken."
+      );
+    } finally {
+      setRevoking(false);
+    }
+  };
 
   return (
     <div className="flex flex-col lg:flex-row lg:h-screen overflow-hidden bg-[var(--bg-canvas)]">
@@ -259,16 +324,23 @@ function DocumentsPageContent() {
                         <span className="text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
                           {doc.doc_number}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              signed
-                                ? "bg-[var(--status-available)]"
-                                : "bg-[var(--status-warning)]"
-                            }`}
-                          />
-                          {signed ? "Ondertekend" : "Concept"}
-                        </span>
+                        {doc.revoked_at ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--status-danger)]">
+                            <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-danger)]" />
+                            Ingetrokken
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                signed
+                                  ? "bg-[var(--status-available)]"
+                                  : "bg-[var(--status-warning)]"
+                              }`}
+                            />
+                            {signed ? "Ondertekend" : "Concept"}
+                          </span>
+                        )}
                       </div>
 
                       <div className="mt-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
@@ -330,6 +402,39 @@ function DocumentsPageContent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                {selectedDoc.doc_type === "authorization" &&
+                  selectedDoc.verification_token && (
+                    <Link
+                      href={`/verify/${encodeURIComponent(
+                        selectedDoc.verification_token
+                      )}`}
+                      target="_blank"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                    >
+                      <QrCode className="h-3.5 w-3.5" />
+                      QR-check
+                    </Link>
+                  )}
+
+                {selectedDoc.doc_type === "authorization" &&
+                  !selectedDoc.revoked_at &&
+                  (userRole === "dealer" || isDemoMode) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmRevokeId(
+                          confirmRevokeId === selectedDoc.id
+                            ? null
+                            : selectedDoc.id
+                        )
+                      }
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[12px] font-medium text-[var(--status-danger)] hover:border-[var(--status-danger)]"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      Machtiging intrekken
+                    </button>
+                  )}
+
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -369,6 +474,32 @@ function DocumentsPageContent() {
                 </button>
               </div>
             </div>
+
+            {confirmRevokeId === selectedDoc.id && (
+              <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--status-danger)]/50 bg-[var(--status-danger)]/10 px-3.5 py-2.5 text-[12px]">
+                <span className="text-[var(--status-danger)] font-medium">
+                  Weet u zeker dat u {selectedDoc.doc_number} wilt intrekken? De
+                  QR-code wordt direct ongeldig.
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRevokeId(null)}
+                    className="h-8 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] text-[var(--text-primary)]"
+                  >
+                    Annuleren
+                  </button>
+                  <button
+                    type="button"
+                    disabled={revoking}
+                    onClick={() => void handleRevokeAuthorization(selectedDoc)}
+                    className="h-8 rounded-[6px] bg-[var(--status-danger)] px-3 text-[12px] font-semibold text-white disabled:opacity-50"
+                  >
+                    {revoking ? "Intrekken..." : "Bevestig intrekken"}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {notice && (
               <div className="mx-4 mt-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-[12px] text-[var(--text-secondary)]">
