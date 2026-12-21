@@ -100,6 +100,7 @@ export function AddressAutocomplete({
   const [searching, setSearching] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const skipNextMapboxSearchRef = useRef(false);
 
   const fetchLocations = async (q: string) => {
     setLocLoading(true);
@@ -135,8 +136,13 @@ export function AddressAutocomplete({
   }, [enableLocationsCatalog, locQuery, locOpen]);
 
   useEffect(() => {
+    if (skipNextMapboxSearchRef.current) {
+      skipNextMapboxSearchRef.current = false;
+      return;
+    }
     if (!mapboxToken || query.trim().length < 3) {
       setSuggestions([]);
+      setDropdownOpen(false);
       return;
     }
 
@@ -208,15 +214,17 @@ export function AddressAutocomplete({
     const placeCtx = feat.context?.find((c) => c.id?.startsWith("place"));
     const countryCtx = feat.context?.find((c) => c.id?.startsWith("country"));
 
+    const isAddressFeature = feat.id.startsWith("address.");
     const streetLine = feat.address ? `${feat.text} ${feat.address}` : feat.text;
     const cityName = placeCtx?.text ?? feat.text;
     const cc = (countryCtx?.short_code ?? value.country)
       .slice(0, 2)
       .toUpperCase();
 
+    skipNextMapboxSearchRef.current = true;
     onChange({
       ...value,
-      address: streetLine,
+      address: isAddressFeature ? streetLine : value.address,
       city: cityName,
       postal_code: postcodeCtx?.text ?? value.postal_code,
       country: cc,
@@ -224,6 +232,7 @@ export function AddressAutocomplete({
       lng,
     });
     setQuery(feat.place_name);
+    setSuggestions([]);
     setDropdownOpen(false);
   };
 

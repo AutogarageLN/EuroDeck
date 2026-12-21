@@ -217,7 +217,7 @@ export default function ShipmentsPage() {
                       key={s.id}
                       className="transition-colors hover:bg-[var(--bg-elevated)]/60"
                     >
-                      <td className="px-4 py-3 font-semibold tabular-nums text-[var(--text-primary)]">
+                      <td className="whitespace-nowrap px-4 py-3 font-semibold tabular-nums text-[var(--text-primary)]">
                         {s.reference_code}
                       </td>
                       <td className="px-4 py-3">

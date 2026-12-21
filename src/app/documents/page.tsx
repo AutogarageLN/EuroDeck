@@ -41,12 +41,15 @@ function DocumentsPageContent() {
   const initialDocParam = searchParams.get("doc");
   const supabaseReady = isSupabaseConfigured();
 
-  const [documents, setDocuments] =
-    useState<TransportDocumentRow[]>(DEMO_DOCUMENTS);
+  const [documents, setDocuments] = useState<TransportDocumentRow[]>(() =>
+    supabaseReady ? [] : DEMO_DOCUMENTS
+  );
   const [shipmentsById, setShipmentsById] = useState<
     Record<string, ShipmentRow>
   >(() =>
-    Object.fromEntries(DEMO_SHIPMENTS.map((s) => [s.id, s]))
+    supabaseReady
+      ? {}
+      : Object.fromEntries(DEMO_SHIPMENTS.map((s) => [s.id, s]))
   );
   const [isDemoMode, setIsDemoMode] = useState(!supabaseReady);
   const [loading, setLoading] = useState(supabaseReady);
@@ -55,7 +58,7 @@ function DocumentsPageContent() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(
-    initialDocParam ?? DEMO_DOCUMENTS[0]?.id ?? null
+    initialDocParam ?? (supabaseReady ? null : DEMO_DOCUMENTS[0]?.id ?? null)
   );
   const [previewLang, setPreviewLang] = useState<DocLang>("nl");
   const [emailModalDoc, setEmailModalDoc] =
@@ -81,6 +84,11 @@ function DocumentsPageContent() {
         } = await supabase.auth.getUser();
         if (!user) {
           if (!cancelled) {
+            setDocuments(DEMO_DOCUMENTS);
+            setShipmentsById(
+              Object.fromEntries(DEMO_SHIPMENTS.map((s) => [s.id, s]))
+            );
+            setSelectedId((prev) => prev ?? DEMO_DOCUMENTS[0]?.id ?? null);
             setIsDemoMode(true);
             setLoading(false);
           }
