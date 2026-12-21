@@ -1,19 +1,37 @@
 @import "tailwindcss";
-@import "mapbox-gl/dist/mapbox-gl.css";
+@import "leaflet/dist/leaflet.css";
 
-:root {
-  --bg-canvas: #0B1220;
-  --bg-surface: #111B2E;
-  --bg-elevated: #1A2742;
-  --border-subtle: #263554;
-  --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
+:root,
+[data-theme="dark"] {
+  --bg-canvas: #0F0F11;
+  --bg-surface: #161618;
+  --bg-elevated: #1E1E22;
+  --border-subtle: #2A2A2F;
+  --text-primary: #F4F4F5;
+  --text-secondary: #A1A1AA;
   --accent-primary: #F97316;
   --accent-hover: #EA580C;
   --status-available: #10B981;
   --status-warning: #F59E0B;
   --status-danger: #EF4444;
-  --pdf-bg: #FFFFFF;
+  --pdf-paper: #FFFFFF;
+  color-scheme: dark;
+}
+
+[data-theme="light"] {
+  --bg-canvas: #F7F7F8;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #F1F1F3;
+  --border-subtle: #E4E4E7;
+  --text-primary: #18181B;
+  --text-secondary: #71717A;
+  --accent-primary: #EA580C;
+  --accent-hover: #C2410C;
+  --status-available: #059669;
+  --status-warning: #D97706;
+  --status-danger: #DC2626;
+  --pdf-paper: #FFFFFF;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -36,25 +54,22 @@ body {
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
-  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Tabular numerals for plates, weights, VINs, prices */
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Keep native select text vertically centered on Windows Chromium */
 select {
   line-height: 1.4;
 }
 
-/* Subtle dark scrollbars */
+/* Subtle matte scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -66,39 +81,69 @@ select {
   border-radius: 9999px;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #334870;
+/* Matte Leaflet controls matching Motive / Linear aesthetic */
+.leaflet-container {
+  background: var(--bg-canvas) !important;
+  font-family: var(--font-inter), "Inter", system-ui, sans-serif !important;
 }
 
-/* Mapbox GL JS dark overrides */
-.mapboxgl-ctrl-group {
-  background-color: var(--bg-surface) !important;
+.leaflet-control-zoom {
   border: 1px solid var(--border-subtle) !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   overflow: hidden;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: none !important;
 }
 
-.mapboxgl-ctrl-group button {
-  background-color: transparent !important;
+.leaflet-control-zoom a {
+  background-color: var(--bg-surface) !important;
   color: var(--text-primary) !important;
   border-bottom-color: var(--border-subtle) !important;
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  font-size: 16px !important;
 }
 
-.mapboxgl-ctrl-group button:hover {
+.leaflet-control-zoom a:hover {
   background-color: var(--bg-elevated) !important;
 }
 
-.mapboxgl-ctrl-icon {
-  filter: invert(1) brightness(0.95);
+.leaflet-control-attribution {
+  background: var(--bg-surface) !important;
+  color: var(--text-secondary) !important;
+  border-top: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
+  font-size: 10px !important;
+  padding: 2px 6px !important;
 }
 
-.mapboxgl-ctrl-attrib {
-  background-color: rgba(11, 18, 32, 0.78) !important;
+.leaflet-control-attribution a {
   color: var(--text-secondary) !important;
-  font-size: 11px !important;
 }
 
-.mapboxgl-ctrl-attrib a {
-  color: var(--text-secondary) !important;
+/* Custom pill marker wrapper reset */
+.eurodeck-pill-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* Print only the A4 preview paper cleanly when printing from /documents */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .eurodeck-a4-print,
+  .eurodeck-a4-print * {
+    visibility: visible;
+  }
+  .eurodeck-a4-print {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 12mm !important;
+    background: #FFFFFF !important;
+    color: #09090B !important;
+  }
 }

@@ -2,241 +2,231 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowRight, X } from "lucide-react";
 import {
-  Anchor,
-  ArrowRight,
-  Clock,
-  Lock,
-  MapPin,
-  Phone,
-  Scale,
-  Send,
-  Truck,
-  X,
-} from "lucide-react";
-import { TRAILER_TYPE_LABELS, type LiveDriver } from "@/components/lib/types";
+  TRAILER_TYPE_LABELS,
+  type LiveDriver,
+  type TrailerType,
+} from "@/components/lib/types";
 
 interface DriverSlideOverProps {
   driver: LiveDriver | null;
   onClose: () => void;
 }
 
-function formatExpiryCountdown(expiresAt: string): {
+const DEFAULT_TRAILER_CAPACITY: Record<TrailerType, number> = {
+  single_deck: 1,
+  enclosed: 2,
+  double_deck: 3,
+  open_multi: 8,
+};
+
+function formatExpiry(expiresAt: string, nowMs: number | null): {
   label: string;
-  expiringSoon: boolean;
+  soon: boolean;
 } {
-  const diffMs = new Date(expiresAt).getTime() - Date.now();
-  if (diffMs <= 0) {
-    return { label: "Verlopen", expiringSoon: true };
+  if (nowMs === null) return { label: "Actief", soon: false };
+  const diffMs = new Date(expiresAt).getTime() - nowMs;
+  if (diffMs <= 0) return { label: "Verlopen", soon: true };
+  const hours = Math.floor(diffMs / 3_600_000);
+  const mins = Math.floor((diffMs % 3_600_000) / 60_000);
+  if (hours >= 24) {
+    const days = Math.floor(hours / 24);
+    const rem = hours % 24;
+    return { label: `Nog ${days}d ${rem}u`, soon: false };
   }
-  const totalHours = Math.floor(diffMs / 3600000);
-  const mins = Math.floor((diffMs % 3600000) / 60000);
-  if (totalHours >= 24) {
-    const days = Math.floor(totalHours / 24);
-    const remH = totalHours % 24;
-    return { label: `Nog ${days}d ${remH}u geldig`, expiringSoon: false };
-  }
-  return {
-    label: `Nog ${totalHours}u ${mins}m geldig`,
-    expiringSoon: totalHours < 3,
-  };
+  return { label: `Nog ${hours}u ${mins}m`, soon: hours < 3 };
 }
 
 export function DriverSlideOver({ driver, onClose }: DriverSlideOverProps) {
-  const [showContactInfo, setShowContactInfo] = useState(false);
+  const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
-    setShowContactInfo(false);
+    setNowMs(Date.now());
   }, [driver?.id]);
 
   useEffect(() => {
     if (!driver) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
   }, [driver, onClose]);
 
   if (!driver) return null;
 
-  const expiry = formatExpiryCountdown(driver.expires_at);
+  const totalCapacity = Math.max(
+    DEFAULT_TRAILER_CAPACITY[driver.trailer_type] ?? 2,
+    driver.free_spots
+  );
+  const occupiedSpots = Math.max(0, totalCapacity - driver.free_spots);
+  const freePercent = Math.round((driver.free_spots / totalCapacity) * 100);
+  const expiry = formatExpiry(driver.expires_at, nowMs);
 
   return (
     <div
-      className="fixed inset-x-0 bottom-16 z-50 md:inset-y-0 md:left-auto md:right-0 md:bottom-0 md:top-16 md:w-[410px]"
+      className="fixed inset-x-0 bottom-14 z-50 md:inset-y-0 md:left-auto md:right-0 md:bottom-0 md:top-0 md:w-[380px]"
       role="dialog"
       aria-label={`Details van ${driver.company_name}`}
     >
-      <div className="flex max-h-[78vh] md:max-h-full md:h-full flex-col overflow-hidden rounded-t-[14px] md:rounded-none border-t md:border-t-0 md:border-l border-[#263554] bg-[#111B2E] shadow-2xl">
+      <div className="flex max-h-[78vh] md:max-h-full md:h-full flex-col border-t md:border-t-0 md:border-l border-[var(--border-subtle)] bg-[var(--bg-surface)] rounded-t-[12px] md:rounded-none">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#263554] p-5">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10B981]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--status-available)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-available)]" />
                 Beschikbaar
               </span>
               {driver.is_demo && (
-                <span className="rounded-full border border-[#263554] bg-[#1A2742] px-2 py-0.5 text-[11px] font-medium text-[#94A3B8]">
+                <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                   Demo
                 </span>
               )}
               <span
-                className={`inline-flex items-center gap-1 text-[11px] font-medium tabular-nums ${
-                  expiry.expiringSoon ? "text-[#F59E0B]" : "text-[#94A3B8]"
+                className={`text-[11px] tabular-nums ${
+                  expiry.soon
+                    ? "text-[var(--status-warning)] font-medium"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
-                <Clock className="h-3 w-3" />
-                {expiry.label}
+                · {expiry.label}
               </span>
             </div>
 
-            <h2 className="mt-2 truncate text-lg font-bold text-[#F8FAFC]">
+            <h2 className="mt-1.5 truncate text-[16px] font-semibold text-[var(--text-primary)]">
               {driver.company_name}
             </h2>
-            <p className="text-sm text-[#94A3B8]">
-              Chauffeur: <span className="text-[#F8FAFC]">{driver.driver_name}</span>
+            <p className="text-[13px] text-[var(--text-secondary)]">
+              Chauffeur: {driver.driver_name}
             </p>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Sluit chauffeurspaneel"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[#263554] bg-[#1A2742] text-[#94A3B8] hover:text-[#F8FAFC]"
+            aria-label="Sluit detailpaneel"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text-primary)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        {/* Scrollable Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {/* Route Block */}
-          <div className="rounded-[14px] border border-[#263554] bg-[#0B1220] p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-              Huidige locatie → Richting
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* Route */}
+          <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+            <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+              Route
             </div>
-            <div className="mt-2.5 flex items-center gap-2.5">
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-1.5 text-sm font-semibold text-[#F8FAFC]">
-                  <MapPin className="h-4 w-4 shrink-0 text-[#10B981]" />
-                  <span className="truncate">{driver.current_label}</span>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 shrink-0 text-[#F97316]" />
-              <div className="flex-1 min-w-0 text-right">
-                <div className="truncate text-sm font-semibold text-[#F8FAFC]">
-                  {driver.destination_label || "Flexibel / Europa"}
-                </div>
-              </div>
+            <div className="mt-1.5 flex items-center gap-2 text-[13px] font-medium text-[var(--text-primary)]">
+              <span className="truncate">{driver.current_label}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
+              <span className="truncate">
+                {driver.destination_label || "Flexibele bestemming"}
+              </span>
             </div>
           </div>
 
-          {/* 4 Key Capacity Specs */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-[10px] border border-[#263554] bg-[#1A2742]/60 p-3.5">
-              <div className="text-[11px] text-[#94A3B8]">Vrije plekken</div>
-              <div className="mt-1 text-xl font-bold tabular-nums text-[#F97316]">
-                {driver.free_spots}{" "}
-                <span className="text-xs font-medium text-[#94A3B8]">
-                  {driver.free_spots === 1 ? "auto" : "auto's"}
-                </span>
-              </div>
+          {/* Visual Capacity Bar (Vrij / Bezet) */}
+          <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="font-medium text-[var(--text-primary)]">
+                Laadcapaciteit
+              </span>
+              <span className="tabular-nums text-[var(--text-secondary)]">
+                <strong className="text-[var(--text-primary)]">
+                  {driver.free_spots} vrij
+                </strong>{" "}
+                / {occupiedSpots} bezet ({totalCapacity} totaal)
+              </span>
             </div>
 
-            <div className="rounded-[10px] border border-[#263554] bg-[#1A2742]/60 p-3.5">
-              <div className="flex items-center gap-1 text-[11px] text-[#94A3B8]">
-                <Scale className="h-3.5 w-3.5" />
-                Max. gewicht / plek
-              </div>
-              <div className="mt-1 text-xl font-bold tabular-nums text-[#F8FAFC]">
-                {driver.max_weight_kg.toLocaleString("nl-NL")}{" "}
-                <span className="text-xs font-medium text-[#94A3B8]">kg</span>
-              </div>
-            </div>
-
-            <div className="rounded-[10px] border border-[#263554] bg-[#1A2742]/60 p-3.5">
-              <div className="flex items-center gap-1 text-[11px] text-[#94A3B8]">
-                <Anchor className="h-3.5 w-3.5" />
-                Lier (niet-rijdend)
-              </div>
+            <div className="flex h-2 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
               <div
-                className={`mt-1 text-sm font-semibold ${
-                  driver.has_winch ? "text-[#10B981]" : "text-[#94A3B8]"
-                }`}
-              >
-                {driver.has_winch ? "Lier aanwezig" : "Geen lier"}
-              </div>
+                className="h-full bg-[var(--status-available)]"
+                style={{ width: `${freePercent}%` }}
+              />
             </div>
 
-            <div className="rounded-[10px] border border-[#263554] bg-[#1A2742]/60 p-3.5">
-              <div className="flex items-center gap-1 text-[11px] text-[#94A3B8]">
-                <Truck className="h-3.5 w-3.5" />
-                Kenteken wagen
-              </div>
-              <div className="mt-1 text-sm font-bold tabular-nums tracking-wide text-[#F8FAFC]">
-                {driver.truck_plate || "Op aanvraag"}
-              </div>
+            <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[var(--status-available)]" />
+                Vrij ({driver.free_spots})
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)]" />
+                Bezet ({occupiedSpots})
+              </span>
             </div>
           </div>
 
-          {/* Trailer type & Note */}
-          <div className="rounded-[10px] border border-[#263554] bg-[#0B1220] p-4 space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[#94A3B8]">Type trailer</span>
-              <span className="font-medium text-[#F8FAFC]">
+          {/* Flat Key/Value Metadata Grid */}
+          <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] divide-y divide-[var(--border-subtle)] text-[13px]">
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--text-secondary)]">
+                Kenteken oprijwagen
+              </span>
+              <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                {driver.truck_plate || "Niet opgegeven"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--text-secondary)]">
+                Max. gewicht / plek
+              </span>
+              <span className="font-medium tabular-nums text-[var(--text-primary)]">
+                {String(driver.max_weight_kg).replace(
+                  /\B(?=(\d{3})+(?!\d))/g,
+                  "."
+                )}{" "}
+                kg
+              </span>
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--text-secondary)]">Type trailer</span>
+              <span className="font-medium text-[var(--text-primary)]">
                 {TRAILER_TYPE_LABELS[driver.trailer_type]}
               </span>
             </div>
-            {driver.note && (
-              <div className="border-t border-[#263554] pt-2">
-                <div className="text-[11px] text-[#94A3B8]">
-                  Opmerking chauffeur
-                </div>
-                <p className="mt-0.5 text-sm text-[#F8FAFC]">{driver.note}</p>
-              </div>
-            )}
+            <div className="flex items-center justify-between px-3.5 py-2.5">
+              <span className="text-[var(--text-secondary)]">Lier</span>
+              <span className="font-medium text-[var(--text-primary)]">
+                {driver.has_winch ? "Aanwezig" : "Niet aanwezig"}
+              </span>
+            </div>
           </div>
 
-          {/* Privacy-safe Contact Info Disclosure */}
-          {showContactInfo && (
-            <div className="rounded-[10px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-4 text-xs text-[#F8FAFC] space-y-2">
-              <div className="flex items-center gap-2 font-semibold text-[#F59E0B]">
-                <Lock className="h-4 w-4" />
-                Direct contact via rit-match (AVG-veilig)
+          {driver.note && (
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+              <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+                Opmerking chauffeur
               </div>
-              <p className="leading-relaxed text-[#CBD5E1]">
-                Om spam en misbruik te voorkomen worden telefoonnummers,
-                e-mailadressen en KvK-gegevens nooit publiek op de kaart
-                getoond. Bied direct een rit aan — zodra{" "}
-                <strong>{driver.company_name}</strong> accepteert worden
-                contactgegevens en de afhaalmachtiging automatisch vrijgegeven.
+              <p className="mt-1 text-[13px] leading-relaxed text-[var(--text-primary)]">
+                {driver.note}
               </p>
             </div>
           )}
+
+          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            Contactgegevens van de transporteur worden na het matchen van een
+            rit automatisch gedeeld in het ritdossier.
+          </p>
         </div>
 
-        {/* Sticky Action Footer (48px+ touch targets) */}
-        <div className="border-t border-[#263554] bg-[#0B1220]/90 p-4 space-y-2.5">
+        {/* Footer CTA */}
+        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
           <Link
-            href={`/shipments/new?driver=${encodeURIComponent(driver.id)}&to=${encodeURIComponent(
-              driver.destination_label ?? ""
-            )}`}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#F97316] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#EA580C]"
+            href={`/shipments/new?driver=${encodeURIComponent(
+              driver.id
+            )}&from=${encodeURIComponent(
+              driver.current_label
+            )}&to=${encodeURIComponent(driver.destination_label ?? "")}`}
+            className="flex min-h-[44px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
           >
-            <Send className="h-4 w-4" />
             Rit aanbieden
           </Link>
-
-          <button
-            type="button"
-            onClick={() => setShowContactInfo((prev) => !prev)}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] border border-[#263554] bg-[#1A2742] px-4 text-sm font-medium text-[#F8FAFC] transition-colors hover:bg-[#233356]"
-          >
-            <Phone className="h-4 w-4 text-[#94A3B8]" />
-            {showContactInfo ? "Verberg contactinfo" : "Contactgegevens"}
-          </button>
         </div>
       </div>
     </div>

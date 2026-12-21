@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MapPin, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { EUROPE_CITIES } from "@/components/lib/europe-cities";
 import { getMapboxToken } from "@/components/lib/supabase-browser";
 
@@ -22,13 +22,12 @@ interface MapboxFeature {
   place_name: string;
   text: string;
   address?: string;
-  center: [number, number]; // [lng, lat]
+  center: [number, number];
   context?: Array<{ id?: string; text?: string; short_code?: string }>;
 }
 
 interface AddressAutocompleteProps {
   title: string;
-  accentColor?: "emerald" | "orange";
   value: AddressValue;
   onChange: (next: AddressValue) => void;
 }
@@ -37,7 +36,6 @@ const COUNTRY_OPTIONS = ["NL", "DE", "BE", "FR", "PL", "IT", "LU", "AT", "CH"];
 
 export function AddressAutocomplete({
   title,
-  accentColor = "emerald",
   value,
   onChange,
 }: AddressAutocompleteProps) {
@@ -117,49 +115,45 @@ export function AddressAutocomplete({
   };
 
   return (
-    <div className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 space-y-4">
-      <div className="flex items-center justify-between gap-2 border-b border-[#263554] pb-3">
-        <div className="flex items-center gap-2">
-          <MapPin
-            className={`h-5 w-5 ${
-              accentColor === "emerald" ? "text-[#10B981]" : "text-[#F97316]"
-            }`}
-          />
-          <h2 className="text-base font-semibold text-[#F8FAFC]">{title}</h2>
-        </div>
-        <span className="text-[11px] tabular-nums text-[#94A3B8]">
+    <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3.5">
+      <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2.5">
+        <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+          {title}
+        </h2>
+        <span className="text-[11px] tabular-nums text-[var(--text-secondary)]">
           {value.lat.toFixed(2)}, {value.lng.toFixed(2)}
         </span>
       </div>
 
-      {/* Mapbox Geocoding search (live when token present) OR quick EU city selector */}
       {mapboxToken ? (
         <div className="relative">
-          <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-            Adres zoeken (Mapbox Geocoding)
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Adres zoeken
           </label>
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-secondary)]" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => suggestions.length > 0 && setDropdownOpen(true)}
-              placeholder="Typ straat, postcode of stad in Europa..."
-              className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
+              placeholder="Typ straat, postcode of plaats..."
+              className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
           </div>
           {searching && (
-            <div className="mt-1 text-[11px] text-[#94A3B8]">Zoeken...</div>
+            <div className="mt-1 text-[11px] text-[var(--text-secondary)]">
+              Zoeken...
+            </div>
           )}
           {dropdownOpen && suggestions.length > 0 && (
-            <ul className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-[10px] border border-[#263554] bg-[#0B1220] shadow-2xl divide-y divide-[#263554]/60">
+            <ul className="absolute z-20 mt-1 max-h-52 w-full overflow-y-auto rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
               {suggestions.map((feat) => (
                 <li key={feat.id}>
                   <button
                     type="button"
                     onClick={() => applyMapboxFeature(feat)}
-                    className="w-full px-3.5 py-2.5 text-left text-xs text-[#F8FAFC] hover:bg-[#1A2742]"
+                    className="w-full px-3 py-2 text-left text-[12px] text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"
                   >
                     {feat.place_name}
                   </button>
@@ -170,8 +164,8 @@ export function AddressAutocomplete({
         </div>
       ) : (
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-            Snelle stad-kiezer (zet GPS-coördinaten automatisch)
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Snelle plaatskeuze (stelt coördinaten in)
           </label>
           <select
             value={
@@ -180,13 +174,11 @@ export function AddressAutocomplete({
               )?.label ?? ""
             }
             onChange={(e) => applyCityPreset(e.target.value)}
-            className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           >
-            <option value="" className="bg-[#111B2E]">
-              Kies een Europese stad (of vul hieronder in)...
-            </option>
+            <option value="">Kies een stad of vul handmatig in...</option>
             {EUROPE_CITIES.map((c) => (
-              <option key={c.label} value={c.label} className="bg-[#111B2E]">
+              <option key={c.label} value={c.label}>
                 {c.label}
               </option>
             ))}
@@ -196,20 +188,20 @@ export function AddressAutocomplete({
 
       <div className="grid gap-3 sm:grid-cols-6">
         <div className="sm:col-span-6">
-          <label className="mb-1 block text-xs text-[#94A3B8]">
-            Bedrijfsnaam / locatie (optioneel)
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Bedrijfsnaam / locatie
           </label>
           <input
             type="text"
             value={value.company}
             onChange={(e) => onChange({ ...value, company: e.target.value })}
-            placeholder="Bijv. Autohaus Rhein GmbH"
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
+            placeholder="Autohaus Rhein GmbH"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <div className="sm:col-span-6">
-          <label className="mb-1 block text-xs text-[#94A3B8]">
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
             Straat &amp; huisnummer *
           </label>
           <input
@@ -218,12 +210,14 @@ export function AddressAutocomplete({
             value={value.address}
             onChange={(e) => onChange({ ...value, address: e.target.value })}
             placeholder="Höherweg 210"
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-xs text-[#94A3B8]">Postcode</label>
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Postcode
+          </label>
           <input
             type="text"
             value={value.postal_code}
@@ -231,31 +225,35 @@ export function AddressAutocomplete({
               onChange({ ...value, postal_code: e.target.value.toUpperCase() })
             }
             placeholder="40233"
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm tabular-nums text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-xs text-[#94A3B8]">Plaats *</label>
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Plaats *
+          </label>
           <input
             type="text"
             required
             value={value.city}
             onChange={(e) => onChange({ ...value, city: e.target.value })}
             placeholder="Düsseldorf"
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <div className="sm:col-span-2">
-          <label className="mb-1 block text-xs text-[#94A3B8]">Land *</label>
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Land *
+          </label>
           <select
             value={value.country}
             onChange={(e) => onChange({ ...value, country: e.target.value })}
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           >
             {COUNTRY_OPTIONS.map((cc) => (
-              <option key={cc} value={cc} className="bg-[#111B2E]">
+              <option key={cc} value={cc}>
                 {cc}
               </option>
             ))}
@@ -263,8 +261,8 @@ export function AddressAutocomplete({
         </div>
 
         <div className="sm:col-span-3">
-          <label className="mb-1 block text-xs text-[#94A3B8]">
-            Contactpersoon ter plaatse
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Contactpersoon
           </label>
           <input
             type="text"
@@ -273,13 +271,13 @@ export function AddressAutocomplete({
               onChange({ ...value, contact_name: e.target.value })
             }
             placeholder="Naam contactpersoon"
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
 
         <div className="sm:col-span-3">
-          <label className="mb-1 block text-xs text-[#94A3B8]">
-            Telefoon ter plaatse
+          <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+            Telefoonnummer
           </label>
           <input
             type="tel"
@@ -288,10 +286,10 @@ export function AddressAutocomplete({
               onChange({ ...value, contact_phone: e.target.value })
             }
             placeholder="+49 211 ..."
-            className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm tabular-nums text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+            className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
         </div>
       </div>
-    </div>
+    </section>
   );
 }

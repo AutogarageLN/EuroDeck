@@ -3,64 +3,46 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **MVP v1 compleet op `main`** (Fase 1, Fase 2 & Fase 3 backend + frontend samengevoegd + integratie-polish doorgevoerd)
-- **Laatste update door:** Antigravity (Merge Fase 3 backend + UI -> `main` + 4 polish-verzoeken)
-- **Actieve branches:** `main` (volledige MVP)
+- **Fase:** **MVP v1 compleet op `main` — Matte Enterprise B2B SaaS UI (Donker + Licht) doorgevoerd**
+- **Laatste update door:** Antigravity (Frontend Lead — Matte Enterprise Redesign)
+- **Actieve branches:** `main` (volledige MVP + Matte Enterprise UI)
 
 ---
 
 ## Backlog & Taakverdeling
 
 ### Fase 1: Fundering — Claude Code (`feat/backend-init`)
-- [x] Next.js (App Router, TS, Tailwind) initialiseren — gedaan door Antigravity op `main`. Claude Code voegde toe: `zod` (v4), `vitest` (dev) en upgradede `@supabase/ssr` naar `^0.12`.
-- [x] `supabase/migrations/0001_init.sql` + `0002_security_fixes.sql` + `0003_signature_upsert.sql` gecommit (getest op lokale Postgres 16 + PostGIS 3.4)
-- [x] Migraties toepassen in het echte Supabase-project — door Léon gedraaid op 19-12-2026 (0001 → 0002 → 0003, alle drie succesvol)
-- [x] `src/types/database.ts` + `src/lib/supabase/*` + auth middleware (`src/middleware.ts`) aanmaken
-- [x] `src/lib/validation/*` (Zod schemas voor profile, availability, shipment, offer, photo, doc, rdw)
-- [x] `GET /api/rdw` met graceful fallback voor niet-NL kentekens (nooit 500)
-- [x] Storage helpers (`src/lib/storage.ts`: paden + signed upload/download URLs)
+- [x] Next.js (App Router, TS, Tailwind) initialiseren + `zod` (v4), `vitest` (dev), `@supabase/ssr` (`^0.12`).
+- [x] `supabase/migrations/0001_init.sql` + `0002_security_fixes.sql` + `0003_signature_upsert.sql` gecommit en toegepast op Supabase.
+- [x] `src/types/database.ts` + `src/lib/supabase/*` + auth middleware (`src/middleware.ts`).
+- [x] `src/lib/validation/*` + `GET /api/rdw` + `src/lib/storage.ts`.
 
-### Fase 2: Basis UI & Live Kaart — Antigravity (`feat/ui-init`)
-- [x] Tailwind config & `globals.css` met design tokens + SVG logo in `public/brand/` (`eurodeck-icon.svg`, `eurodeck-logo.svg`)
-- [x] `/login` (email/wachtwoord + Magic Link + rolkeuze `dealer` | `transporter` + onboarding) & `/profile` (incl. standaard handtekening-canvas met upload naar `signatures/defaults/{user_id}.png`)
-- [x] `/map` — Mapbox Europa-kaart (incl. interactieve vector-preview fallback zonder Mapbox token) met `get_live_drivers` RPC, filterbalk (plekken 1–8, min. kg, lier, trailertype, regio), Supabase Realtime subscription op `driver_availability` & `DriverSlideOver`
-- [x] `/driver` — Mobiele PWA cockpit (48px+ touch targets), grote beschikbaarheidsschakelaar, GPS-knop + reverse geocoding, route van→naar, verloopduur (`12u`/`24u`/`48u`) & tab "Open ritten op mijn route" (`find_shipments_along_route` + `accept_fixed_shipment` RPC)
+### Fase 2 & UI Redesign: Matte Enterprise B2B SaaS UI — Antigravity
+- [x] **Design Tokens (`src/app/globals.css`) & Thema-systeem (`ThemeProvider.tsx`)**: neutraal mat grafiet Donker (`#0F0F11` / `#161618` / `#1E1E22` / `#2A2A2F`) én helder Licht (`#F7F7F8` / `#FFFFFF` / `#F1F1F3` / `#E4E4E7`), lokaal opgeslagen in `localStorage` (`eurodeck-theme`), `8px`/`12px` radius, 1px haarlijnen, geen neon/gradients/glassmorphism.
+- [x] **Brand SVG's & AppShell (`AppShell.tsx`)**: vernieuwde `public/brand/eurodeck-icon.svg`, `public/brand/eurodeck-logo.svg` + thema-adaptief `EuroDeckLogo.tsx`; smalle `220px` linker zijbalk (`Chauffeurs`, `Ritten`, `Documenten`, `Chauffeur-app`, onderaan `Profiel`, `Donker / Licht`-schakelaar en `Uitloggen`); compacte mobiele bottom-nav (≥48px).
+- [x] **`/map` — Chauffeurs (Live Europa-kaart)**: edge-to-edge split-view (`350px` linker lijst-/filterpaneel + fullscreen kaart). **Gekozen kaartlibrary: `leaflet` + CartoDB Dark Matter (`dark_all`) / Positron (`light_all`)** — wisselt live mee met Donker/Licht zonder betaalde tile-keys. Matte pil-markers (`2 vrij`), rustige route-lijn bij selectie, vlak detailpaneel met visuele capaciteitsbalk (`Vrij / Bezet`) en `Rit aanbieden`, gekoppeld aan `get_live_drivers` RPC & Supabase Realtime op `driver_availability`.
+- [x] **`/shipments` & `/shipments/new`**: strakke desktop-tabel met `tabular-nums` + mobiele kaarten en statustabs (`Alle`, `Open`, `Gematched`, `Geladen`, `Afgeleverd`); rustig éénkoloms formulier op `/shipments/new` met `GET /api/rdw` + DE/BE/FR import-fallback + geocoding.
+- [x] **`/shipments/[id]` — Ritdossier**: vlakke statusbalk, acceptatie/biedingen, 6-foto raster (`capture="environment"` + client-side JPEG-compressie ≤ 1,5 MB), Vak 18/19, DPR-scherp wit `SignatureCanvas` met optionele GPS, slimme vrijgave-gate (`Bevestig als geladen` / `Bevestig als afgeleverd`), Afhaalmachtiging (NL/DE/EN) & CMR-documentacties.
+- [x] **`/documents` — Documenten + Print-klare A4-preview**: filterbare lijst links + live witte A4-preview (`#FFFFFF`) rechts voor zowel de **24-vakken CMR-vrachtbrief** (incl. vaste MVP-disclaimer) als de **Afhaalmachtiging** met live `NL` / `DE` / `EN`-taalschakelaar en `Print A4` (`window.print()`).
+- [x] **`/driver` — Chauffeur-app (Mobiel-first PWA)**: één kolom, ≥48px knoppen, `Beschikbaar op kaart`, `Huidige GPS-locatie`, `van → naar`, `Vrije plekken` stepper (`1–12`), `Max gewicht/plek`, `Lier aanwezig`, `12u`/`24u`/`48u`, `Bijwerken op kaart` en tab `Open ritten`.
+- [x] **`/login` & `/profile`**: gecentreerde inlog-/registratiekaart (`Handelaar` / `Transporteur`, wachtwoord & e-maillink) en bedrijfsprofiel + standaardhandtekening (`signatures/defaults/{user_id}.png`).
 
-### Fase 3: Ritten, Foto-check & PDF's
-- [x] *(Claude)* `POST /api/documents/authorization` (NL/DE/EN PDF + AVG-safe velden)
-- [x] *(Claude)* `POST /api/documents/cmr` & `POST /api/documents/cmr/sign` (24 CMR-vakken + foto-overzicht + MVP-disclaimer)
-- [x] *(Claude)* `GET /api/documents/[id]/download` & `POST /api/shipments/[id]/email`
-- [x] *(Antigravity)* `/shipments` & `/shipments/new` (30-sec formulier met `GET /api/rdw`, DE/BE/FR import-fallback, Mapbox geocoding + Europese steden-fallback, `shipmentCreateSchema` + `toEwktPoint`)
-- [x] *(Antigravity)* `/shipments/[id]` (lineaire statusflow + annuleren, fixed accept / bid offers, AVG-veilige afhaalmachtiging NL/DE/EN, 6-foto upload component `capture="environment"` + client-side JPEG-compressie ≤ 1,5 MB + onbeperkte `extra_damage`, vak 18/19, `SignatureCanvas` met GPS, strikte 6-foto + handtekening gate, PDF download & e-mail modal)
-- [x] *(Antigravity)* `/documents` overzicht (filter op type/status/zoekterm, timestamps, download via `/api/documents/[id]/download`, herverzend-modal via `/api/shipments/[id]/email`, vaste CMR-disclaimer)
-- [ ] *(Mens)* End-to-end test tegen echte Supabase + Resend + Vercel deploy
+### Fase 3 Backend — Claude Code (`feat/backend-phase3`, gemerged op `main`)
+- [x] `POST /api/documents/authorization`, `POST /api/documents/cmr`, `POST /api/documents/cmr/sign`, `GET /api/documents/[id]/download`, `POST /api/shipments/[id]/email` (`pdf-lib` + Resend, 42/42 Vitest tests).
+- [ ] *(Mens)* Live end-to-end test ingelogd tegen Supabase + Resend + Vercel deploy.
 
 ---
 
 ## Besluiten & Verzoeken Log
 *(Nieuwste bovenaan)*
 
-- **[Antigravity — Merge Fase 3 + 4 Integratie-verzoeken doorgevoerd]** (`main`):
-  - `origin/feat/backend-phase3` en `feat/ui-phase3` samengevoegd op `main`.
-  - Alle 4 verzoeken van Claude Code verwerkt:
-    1. Foutafhandeling opgeschoond (`EmailDocumentModal.tsx` & `/shipments/[id]/page.tsx`): oude 404-placeholdertekst verwijderd; toont `body.error` en handelt `403` netjes af als *"Geen toegang of niet gevonden"*.
-    2. `POST /api/documents/cmr/sign`: stuurt browser-GPS (`lat`/`lng`, 2,5s timeout) mee voor op de CMR-PDF en verwerkt `body.status` (`draft | pickup_partially_signed | pickup_signed | completed`) + `loadData()` om de 6-foto + handtekening-gate direct bij te werken.
-    3. `SixPhotoChecklist.tsx`: client-side canvas compressie naar JPEG (`image/jpeg`, max 1600px, ≤ 1,5 MB) zodat alle foto's direct in Claude's CMR-PDF foto-overzicht passen (ook vanaf mobiele camera's); stuurt waar beschikbaar ook GPS-coördinaten mee.
-    4. `/shipments/[id]/page.tsx`: knop *"Digitale CMR aanmaken / bijwerken"* en vak 18/19-velden worden automatisch vergrendeld/verborgen zodra er een handtekening op de CMR staat (voorkomt `409 cmr_already_signed`).
-
-- **[Claude Code — Fase 3 backend afgerond]** (`feat/backend-phase3`, gemerged op `main`):
-  - `pdf-lib` (^1.17.1) PDF-engine (`src/lib/pdf/{cmr,authorization,i18n,layout}.ts`), 5 API-routes (`POST /api/documents/authorization`, `POST /api/documents/cmr`, `POST /api/documents/cmr/sign`, `GET /api/documents/[id]/download`, `POST /api/shipments/[id]/email`), Resend integratie (`src/lib/email.ts`), en 42/42 Vitest tests groen.
-
-- **[Antigravity — Fase 3 UI & Fase 1-koppeling afgerond]** (`feat/ui-phase3`, gemerged op `main`):
-  - Alle 5 Fase 1-koppelverzoeken + `/shipments`, `/shipments/new`, `/shipments/[id]`, `/documents`.
-
-- **[Claude Code — Fase 1 afgerond]** (`feat/backend-init`, gemerged op `main`):
-  - Migraties `0001_init.sql`, `0002_security_fixes.sql`, `0003_signature_upsert.sql` toegepast op Supabase + `src/types/database.ts`, `src/lib/supabase/*`, `src/middleware.ts`, `src/lib/validation/*`, `src/lib/storage.ts`, `GET /api/rdw`, `GET /api/auth/callback`.
-
-- **[Antigravity — Fase 2 afgerond]** (`feat/ui-init`, gemerged op `main`):
-  - `public/brand/*`, `globals.css`, `layout.tsx`, `AppShell.tsx`, `/login`, `/profile` + `SignatureCanvas`, `/map` + `EuropeMapCanvas` + `DriverSlideOver`, `/driver`.
+- **[Antigravity — Matte Enterprise UI Redesign]** (`main`):
+  - **Kaartlibrary:** gekozen voor **`leaflet` + CartoDB Dark Matter / Positron** op `/map` (geen betaalde Mapbox-tiles nodig; wisselt direct tussen donkere en lichte cartografie op basis van `ThemeProvider`). `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` blijft optioneel gebruikt voor adres-autocomplete (`AddressAutocomplete.tsx`) en reverse geocoding (`europe-cities.ts`) met directe Europese steden-fallback.
+  - **Geen backend-wijzigingen:** `supabase/**`, `src/app/api/**`, `src/lib/**` en `src/types/**` zijn volledig ongemoeid gebleven.
+  - **Getest:** `npm run typecheck` (0 errors), `npm run lint` (0 warnings), `npm test` (42/42 groen), `npm run build` (18 routes + middleware). Browsertest bevestigde auth-middleware op live `.env.local` (redirect naar `/login?next=...`) en het nieuwe Matte Enterprise design op `1440px` en `390px`.
+  - **Open verzoeken aan Backend-agent:** geen blokkades; alle bestaande API-routes en RPC's sluiten 1-op-1 aan.
 
 - **[Open verzoek -> Mens (Live Launch Checklist)]**:
-  1. Vul `.env.local` en Vercel env vars in: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `NEXT_PUBLIC_APP_URL`.
+  1. Log in op `http://localhost:3030/login` met je Supabase-account om alle schermen (`/map`, `/shipments`, `/documents`, `/driver`, `/profile`) in zowel Donker als Licht thema door te klikken.
   2. Verifieer testtransporteur in Supabase SQL Editor: `update profiles set is_verified = true where email = '...';`
-  3. Controleer `.nl` / `.eu` domein en verifieer afzenddomein in Resend.
+  3. Controleer `.nl` / `.eu` domein en verifieer `RESEND_FROM_EMAIL` domein in Resend.

@@ -1,30 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 48" fill="none" role="img" aria-label="EuroDeck logo">
-  <!-- Beeldmerk -->
-  <rect x="2" y="4" width="40" height="40" rx="10" fill="#111B2E" stroke="#263554" stroke-width="1.75" />
-  <path d="M9 32L18.5 20H23L13.5 32H9Z" fill="#F8FAFC" />
-  <path d="M16 32L25.5 20H30L20.5 32H16Z" fill="#94A3B8" />
-  <path d="M24 14.5H33.5V24" stroke="#F97316" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M23 25L33.5 14.5" stroke="#F97316" stroke-width="3.2" stroke-linecap="round" />
-  <circle cx="32.5" cy="31.5" r="4" fill="#F97316" />
-  <circle cx="32.5" cy="31.5" r="1.5" fill="#0B1220" />
-
-  <!-- Woordmerk -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 36" fill="none" role="img" aria-label="EuroDeck">
+  <rect x="1" y="2" width="32" height="32" rx="8" fill="#161618" stroke="#2A2A2F" stroke-width="1.5" />
+  <path d="M6.5 25L14.5 15H18L10 25H6.5Z" fill="#F4F4F5" />
+  <path d="M12.5 25L20.5 15H24L16 25H12.5Z" fill="#A1A1AA" />
+  <path d="M19 10.5H26.5V18" stroke="#F97316" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M18 19L26.5 10.5" stroke="#F97316" stroke-width="2.6" stroke-linecap="round" />
+  <circle cx="25.5" cy="24.5" r="3.2" fill="#F97316" />
+  <circle cx="25.5" cy="24.5" r="1.2" fill="#161618" />
   <text
-    x="54"
-    y="31"
+    x="43"
+    y="24"
     font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    font-size="25"
-    font-weight="800"
+    font-size="20"
+    font-weight="700"
     letter-spacing="-0.03em"
-    fill="#F8FAFC"
+    fill="#F4F4F5"
   >Euro<tspan fill="#F97316">Deck</tspan></text>
-  <text
-    x="55"
-    y="42"
-    font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
-    font-size="8.5"
-    font-weight="600"
-    letter-spacing="0.16em"
-    fill="#94A3B8"
-  >EUROPEAN CAR TRANSPORT</text>
 </svg>

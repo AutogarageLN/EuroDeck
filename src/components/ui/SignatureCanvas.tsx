@@ -16,7 +16,7 @@ export function SignatureCanvas({
   onSave,
   saving = false,
   saveLabel = "Handtekening opslaan",
-  height = 180,
+  height = 176,
 }: SignatureCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
@@ -35,9 +35,8 @@ export function SignatureCanvas({
     ctx.scale(dpr, dpr);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = 2.4;
-    // Crisp dark ink on print-friendly white canvas (matches --pdf-bg #FFFFFF for CMR & authorization PDFs)
-    ctx.strokeStyle = "#0B1220";
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = "#18181B";
   }, [height]);
 
   useEffect(() => {
@@ -110,30 +109,31 @@ export function SignatureCanvas({
   return (
     <div className="space-y-3">
       {initialPreviewUrl && !hasStroke && (
-        <div className="rounded-[10px] border border-[#263554] bg-[#0B1220] p-3">
-          <div className="mb-2 flex items-center justify-between text-xs text-[#94A3B8]">
-            <span>Huidige opgeslagen standaardhandtekening</span>
-            <span className="inline-flex items-center gap-1 text-[#10B981]">
+        <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3">
+          <div className="mb-2 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+            <span>Opgeslagen standaardhandtekening</span>
+            <span className="inline-flex items-center gap-1 text-[var(--status-available)] font-medium">
               <Check className="h-3.5 w-3.5" /> Actief
             </span>
           </div>
-          <div className="flex items-center justify-center rounded-[8px] bg-white p-3">
+          <div className="flex items-center justify-center rounded-[8px] border border-[#E4E4E7] bg-[var(--pdf-paper)] p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={initialPreviewUrl}
-              alt="Opgeslagen standaardhandtekening"
-              className="max-h-24 object-contain"
+              alt="Opgeslagen handtekening"
+              className="max-h-20 object-contain"
             />
           </div>
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-[10px] border-2 border-dashed border-[#263554] bg-white">
+      {/* Always pure white paper canvas so PNG renders sharply on A4 PDF */}
+      <div className="relative overflow-hidden rounded-[8px] border border-[var(--border-subtle)] bg-[var(--pdf-paper)]">
         {!hasStroke && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 text-[#64748B]">
-            <PenTool className="h-5 w-5 opacity-60" />
-            <span className="text-xs font-medium">
-              Teken hier je handtekening (muis of vinger)
+          <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 text-[#71717A]">
+            <PenTool className="h-4 w-4 opacity-70" />
+            <span className="text-[12px] font-medium">
+              Teken hier uw handtekening
             </span>
           </div>
         )}
@@ -146,7 +146,7 @@ export function SignatureCanvas({
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
         />
-        <div className="pointer-events-none absolute bottom-3 inset-x-6 border-b border-slate-300" />
+        <div className="pointer-events-none absolute bottom-3.5 inset-x-5 border-b border-[#D4D4D8]" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -154,9 +154,9 @@ export function SignatureCanvas({
           type="button"
           onClick={handleClear}
           disabled={!hasStroke}
-          className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-[#263554] bg-[#1A2742] px-4 text-sm font-medium text-[#F8FAFC] transition-colors hover:bg-[#223254] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex min-h-[48px] items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Eraser className="h-4 w-4 text-[#94A3B8]" />
+          <Eraser className="h-4 w-4 text-[var(--text-secondary)]" />
           Wissen
         </button>
 
@@ -165,13 +165,13 @@ export function SignatureCanvas({
             type="button"
             onClick={handleSaveClick}
             disabled={!hasStroke || saving}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-[#F97316] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#EA580C] disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Check className="h-4 w-4" />
             {saving
               ? "Opslaan..."
               : savedFeedback
-              ? "Handtekening opgeslagen"
+              ? "Opgeslagen"
               : saveLabel}
           </button>
         )}

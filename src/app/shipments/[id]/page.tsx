@@ -4,23 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
-  AlertCircle,
-  AlertTriangle,
-  Anchor,
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
+  Check,
   Download,
-  Euro,
-  FileCheck2,
-  FileText,
+  ExternalLink,
   Lock,
   Mail,
-  PenTool,
-  Shield,
-  Sparkles,
-  Truck,
-  XCircle,
 } from "lucide-react";
 import {
   DEMO_DOCUMENTS,
@@ -75,7 +65,7 @@ const CMR_SIGN_STATUS_LABELS: Record<CmrSignStatus, string> = {
   draft: "Concept",
   pickup_partially_signed: "Laden deels ondertekend (1/2)",
   pickup_signed: "Laden volledig ondertekend (2/2)",
-  completed: "Volledig ondertekend (laden & lossen)",
+  completed: "Volledig ondertekend",
 };
 
 async function tryGetBrowserGps(): Promise<{ lat: number; lng: number } | null> {
@@ -109,19 +99,16 @@ export default function ShipmentDetailPage() {
     text: string;
   } | null>(null);
 
-  // Bid submission state
   const [bidPrice, setBidPrice] = useState("");
   const [bidMessage, setBidMessage] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
 
-  // Authorization generator state
   const [authOpen, setAuthOpen] = useState(false);
   const [authLang, setAuthLang] = useState<DocLang>("nl");
   const [authTruckPlate, setAuthTruckPlate] = useState("V-123-AB");
   const [authDriverName, setAuthDriverName] = useState("");
   const [authIdNote, setAuthIdNote] = useState("ID ter plaatse gecontroleerd");
 
-  // Phase inspection & CMR state
   const [activePhase, setActivePhase] = useState<PhotoPhase>("pickup");
   const [cmrLang, setCmrLang] = useState<DocLang>("nl");
   const [box18, setBox18] = useState("");
@@ -131,7 +118,6 @@ export default function ShipmentDetailPage() {
   const [signerName, setSignerName] = useState("");
   const [signingSaving, setSigningSaving] = useState(false);
 
-  // Email modal state
   const [emailModalDoc, setEmailModalDoc] =
     useState<TransportDocumentRow | null>(null);
 
@@ -269,7 +255,6 @@ export default function ShipmentDetailPage() {
     return missingRequiredSlots(slots);
   }, [photos]);
 
-  // Strict 6-photo + signature gate booleans (ANTIGRAVITY.md rule 6)
   const cmrHasAnySignature = Boolean(
     latestCmr?.pickup_sender_signature_path ||
       latestCmr?.pickup_carrier_signature_path ||
@@ -306,10 +291,7 @@ export default function ShipmentDetailPage() {
           agreed_price_eur: shipment.target_price_eur,
           matched_at: new Date().toISOString(),
         });
-        setFeedback({
-          type: "success",
-          text: "Rit direct geaccepteerd op vaste meeneemprijs (Demo-modus).",
-        });
+        setFeedback({ type: "success", text: "Rit geaccepteerd (demo-modus)." });
         return;
       }
 
@@ -318,16 +300,13 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
-      setFeedback({
-        type: "success",
-        text: "Rit atomisch geaccepteerd! Je kunt nu de afhaalmachtiging en 6-foto check starten.",
-      });
+      setFeedback({ type: "success", text: "Rit geaccepteerd." });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       setFeedback({
         type: "error",
         text: /verified/i.test(msg)
-          ? "Account nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen ritten direct accepteren."
+          ? "Account nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen direct accepteren."
           : msg || "Kon rit niet accepteren.",
       });
     } finally {
@@ -346,23 +325,22 @@ export default function ShipmentDetailPage() {
     try {
       const supabase = getSupabaseBrowserClient();
       if (!supabase || isDemoMode) {
-        const newOffer: ShipmentOfferRow = {
-          id: `demo-offer-${Date.now()}`,
-          shipment_id: shipment.id,
-          transporter_id: userId,
-          price_eur: price,
-          proposed_pickup_at: null,
-          message: bidMessage.trim() || null,
-          status: "pending",
-          created_at: new Date().toISOString(),
-        };
-        setOffers((prev) => [newOffer, ...prev]);
+        setOffers((prev) => [
+          {
+            id: `demo-offer-${Date.now()}`,
+            shipment_id: shipment.id,
+            transporter_id: userId,
+            price_eur: price,
+            proposed_pickup_at: null,
+            message: bidMessage.trim() || null,
+            status: "pending",
+            created_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
         setBidPrice("");
         setBidMessage("");
-        setFeedback({
-          type: "success",
-          text: `Bod van €${price} geplaatst (Demo-modus).`,
-        });
+        setFeedback({ type: "success", text: `Bod van €${price} geplaatst.` });
         return;
       }
 
@@ -381,13 +359,13 @@ export default function ShipmentDetailPage() {
       if (data) setOffers((prev) => [data, ...prev]);
       setBidPrice("");
       setBidMessage("");
-      setFeedback({ type: "success", text: `Bod van €${price} ingediend.` });
+      setFeedback({ type: "success", text: `Bod van €${price} geplaatst.` });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "";
       setFeedback({
         type: "error",
         text: /verified|policy/i.test(msg)
-          ? "Alleen geverifieerde transporteurs kunnen bieden op open ritten."
+          ? "Alleen geverifieerde transporteurs kunnen bieden."
           : msg || "Bod plaatsen mislukt.",
       });
     } finally {
@@ -417,7 +395,7 @@ export default function ShipmentDetailPage() {
         );
         setFeedback({
           type: "success",
-          text: `Bod van €${offer.price_eur} geaccepteerd (Demo-modus).`,
+          text: `Bod van €${offer.price_eur} geaccepteerd.`,
         });
         return;
       }
@@ -430,7 +408,7 @@ export default function ShipmentDetailPage() {
       await loadData();
       setFeedback({
         type: "success",
-        text: `Bod van €${offer.price_eur} atomisch geaccepteerd!`,
+        text: `Bod van €${offer.price_eur} geaccepteerd.`,
       });
     } catch (err) {
       setFeedback({
@@ -460,7 +438,7 @@ export default function ShipmentDetailPage() {
         if (newStatus === "loaded") setActivePhase("dropoff");
         setFeedback({
           type: "success",
-          text: `Ritstatus bijgewerkt naar "${SHIPMENT_STATUS_LABELS[newStatus]}" (Demo-modus).`,
+          text: `Status bijgewerkt naar ${SHIPMENT_STATUS_LABELS[newStatus]}.`,
         });
         return;
       }
@@ -497,7 +475,7 @@ export default function ShipmentDetailPage() {
     if (authIdNote.trim() && looksLikeFullIdNumber(authIdNote)) {
       setFeedback({
         type: "error",
-        text: "AVG-beveiliging: vul nooit een BSN of volledig paspoort-/rijbewijsnummer in. Gebruik bijv. 'ID ter plaatse gecontroleerd' of max. de laatste 4 tekens.",
+        text: "Sla geen BSN of volledig documentnummer op. Gebruik bijv. 'ID ter plaatse gecontroleerd'.",
       });
       return;
     }
@@ -516,6 +494,7 @@ export default function ShipmentDetailPage() {
           payload_json: {
             reference_code: shipment.reference_code,
             vehicle: `${shipment.make} ${shipment.model}`,
+            plate: shipment.license_plate,
           },
           pdf_storage_path: `${shipment.id}/authorization_${docNumber}.pdf`,
           reservations_box18: null,
@@ -543,7 +522,7 @@ export default function ShipmentDetailPage() {
         setAuthOpen(false);
         setFeedback({
           type: "success",
-          text: `Afhaalmachtiging ${docNumber} (${authLang.toUpperCase()}) aangemaakt (Demo-modus).`,
+          text: `Afhaalmachtiging ${docNumber} (${authLang.toUpperCase()}) aangemaakt.`,
         });
         return;
       }
@@ -564,21 +543,21 @@ export default function ShipmentDetailPage() {
         doc_number?: string;
         signed_url?: string;
         error?: string;
-        code?: string;
       } | null;
       if (!res.ok) {
-        const fallback =
-          res.status === 403
-            ? "Geen toegang of rit niet gevonden (alleen de handelaar kan een machtiging maken)."
-            : "Genereren mislukt.";
-        throw new Error(body?.error ?? fallback);
+        throw new Error(
+          body?.error ??
+            (res.status === 403
+              ? "Geen toegang of rit niet gevonden."
+              : "Genereren mislukt.")
+        );
       }
 
       await loadData();
       setAuthOpen(false);
       setFeedback({
         type: "success",
-        text: `Afhaalmachtiging ${body?.doc_number ?? ""} gegenereerd!`,
+        text: `Afhaalmachtiging ${body?.doc_number ?? ""} gegenereerd.`,
       });
       if (body?.signed_url) window.open(body.signed_url, "_blank", "noopener");
     } catch (err) {
@@ -611,6 +590,7 @@ export default function ShipmentDetailPage() {
           payload_json: {
             reference_code: shipment.reference_code,
             vehicle: `${shipment.make} ${shipment.model}`,
+            plate: shipment.license_plate,
           },
           pdf_storage_path: `${shipment.id}/cmr_${docNumber}.pdf`,
           reservations_box18: box18.trim() || null,
@@ -643,7 +623,7 @@ export default function ShipmentDetailPage() {
         ]);
         setFeedback({
           type: "success",
-          text: `Digitale CMR ${docNumber} met vak 18/19 aangemaakt (Demo-modus).`,
+          text: `CMR ${docNumber} opgeslagen.`,
         });
         return;
       }
@@ -658,10 +638,8 @@ export default function ShipmentDetailPage() {
           special_agreements_box19: box19.trim() || undefined,
         }),
       });
-
       const body = (await res.json().catch(() => null)) as {
         doc_number?: string;
-        signed_url?: string;
         error?: string;
         code?: string;
       } | null;
@@ -669,16 +647,17 @@ export default function ShipmentDetailPage() {
         if (res.status === 409 && body?.code === "cmr_already_signed") {
           await loadData();
         }
-        const fallback =
-          res.status === 403
-            ? "Geen toegang tot deze rit of niet gevonden."
-            : "CMR genereren mislukt.";
-        throw new Error(body?.error ?? fallback);
+        throw new Error(
+          body?.error ??
+            (res.status === 403
+              ? "Geen toegang of rit niet gevonden."
+              : "CMR aanmaken mislukt.")
+        );
       }
       await loadData();
       setFeedback({
         type: "success",
-        text: `Digitale CMR ${body?.doc_number ?? ""} gegenereerd.`,
+        text: `CMR ${body?.doc_number ?? ""} aangemaakt.`,
       });
     } catch (err) {
       setFeedback({
@@ -770,7 +749,7 @@ export default function ShipmentDetailPage() {
         ]);
         setFeedback({
           type: "success",
-          text: `Handtekening (${activeSignerRole}) opgeslagen met tijdstempel (Demo-modus).`,
+          text: "Handtekening opgeslagen (demo-modus).",
         });
         return;
       }
@@ -778,13 +757,12 @@ export default function ShipmentDetailPage() {
       if (!latestCmr) {
         setFeedback({
           type: "error",
-          text: "Maak eerst de concept-CMR aan met de knop 'Digitale CMR aanmaken' voordat je ondertekent.",
+          text: "Maak eerst de CMR-vrachtbrief aan voordat u ondertekent.",
         });
         return;
       }
 
       const coords = await tryGetBrowserGps();
-
       const res = await fetch("/api/documents/cmr/sign", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -799,19 +777,18 @@ export default function ShipmentDetailPage() {
       });
 
       const body = (await res.json().catch(() => null)) as {
-        document_id?: string;
-        signed_url?: string;
         status?: CmrSignStatus;
         error?: string;
-        code?: string;
       } | null;
       if (!res.ok) {
-        const fallback =
-          res.status === 403
-            ? "Geen toegang tot dit CMR-document of niet gevonden."
-            : "Ondertekenen mislukt.";
-        throw new Error(body?.error ?? fallback);
+        throw new Error(
+          body?.error ??
+            (res.status === 403
+              ? "Geen toegang tot dit CMR-document."
+              : "Ondertekenen mislukt.")
+        );
       }
+
       await loadData();
       const statusText =
         body?.status && CMR_SIGN_STATUS_LABELS[body.status]
@@ -819,9 +796,7 @@ export default function ShipmentDetailPage() {
           : "";
       setFeedback({
         type: "success",
-        text: `Handtekening opgeslagen en CMR-PDF bijgewerkt${statusText}${
-          coords ? " (incl. GPS)" : ""
-        }.`,
+        text: `Handtekening opgeslagen${statusText}.`,
       });
     } catch (err) {
       setFeedback({
@@ -835,8 +810,10 @@ export default function ShipmentDetailPage() {
 
   if (loading || !shipment) {
     return (
-      <div className="mx-auto max-w-5xl px-4 py-10 text-sm text-[#94A3B8]">
-        Ritgegevens laden...
+      <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8 space-y-4">
+        <div className="h-8 w-48 animate-pulse rounded bg-[var(--bg-elevated)]" />
+        <div className="h-44 animate-pulse rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+        <div className="h-72 animate-pulse rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
       </div>
     );
   }
@@ -845,305 +822,240 @@ export default function ShipmentDetailPage() {
   const displayPrice = shipment.agreed_price_eur ?? shipment.target_price_eur;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 lg:px-6 lg:py-8 space-y-6">
+    <div className="mx-auto max-w-5xl px-4 py-6 lg:px-8 space-y-5">
       {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/shipments"
-          className="inline-flex items-center gap-1.5 text-sm text-[#94A3B8] hover:text-[#F8FAFC]"
+          className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-3.5 w-3.5" />
           Terug naar ritten
         </Link>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {isDemoMode && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-2.5 py-1 text-xs font-medium text-[#F59E0B]">
-              <Sparkles className="h-3.5 w-3.5" /> Demo-rit
-            </span>
-          )}
-
-          {(shipment.status === "open" || shipment.status === "matched") && (
-            <button
-              type="button"
-              disabled={actionBusy}
-              onClick={() => handleTransitionStatus("cancelled")}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 text-xs font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/20"
-            >
-              <XCircle className="h-4 w-4" />
-              Rit annuleren
-            </button>
-          )}
-        </div>
+        {(shipment.status === "open" || shipment.status === "matched") && (
+          <button
+            type="button"
+            disabled={actionBusy}
+            onClick={() => handleTransitionStatus("cancelled")}
+            className="h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--status-danger)] hover:border-[var(--status-danger)]"
+          >
+            Annuleren
+          </button>
+        )}
       </div>
 
-      {/* Feedback Toast */}
       {feedback && (
         <div
-          className={`flex items-start gap-2.5 rounded-[10px] border px-4 py-3 text-sm ${
+          className={`rounded-[8px] border px-3.5 py-2.5 text-[13px] ${
             feedback.type === "success"
-              ? "border-[#10B981]/40 bg-[#10B981]/10 text-[#A7F3D0]"
-              : "border-[#EF4444]/40 bg-[#EF4444]/10 text-[#FCA5A5]"
+              ? "border-[var(--status-available)]/40 bg-[var(--status-available)]/10 text-[var(--status-available)]"
+              : "border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 text-[var(--status-danger)]"
           }`}
         >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
-          ) : (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
-          )}
-          <span>{feedback.text}</span>
+          {feedback.text}
         </div>
       )}
 
-      {/* Header & Linear Status Flow */}
-      <section className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 sm:p-6 space-y-5">
+      {/* Shipment Summary + Flat Status Bar */}
+      <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded bg-[#1A2742] px-2.5 py-1 text-xs font-bold tabular-nums text-[#F8FAFC]">
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-semibold tabular-nums text-[var(--text-primary)]">
                 {shipment.reference_code}
               </span>
               {shipment.license_plate && (
-                <span className="rounded border border-[#263554] bg-[#0B1220] px-2.5 py-1 text-xs font-bold tabular-nums text-[#F97316]">
+                <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-semibold tabular-nums text-[var(--text-primary)]">
                   {shipment.vehicle_country} · {shipment.license_plate}
                 </span>
               )}
               {shipment.rdw_verified && (
-                <span className="rounded-full bg-[#10B981]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#10B981]">
+                <span className="text-[11px] font-medium text-[var(--status-available)]">
                   RDW geverifieerd
                 </span>
               )}
             </div>
-            <h1 className="mt-2.5 text-2xl font-bold text-[#F8FAFC]">
+            <h1 className="mt-2 text-[20px] font-semibold text-[var(--text-primary)]">
               {shipment.make} {shipment.model}
             </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#94A3B8]">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-secondary)]">
               {shipment.vin && (
-                <span className="tabular-nums">VIN: {shipment.vin}</span>
+                <span className="tabular-nums">VIN {shipment.vin}</span>
               )}
               {shipment.weight_kg && (
                 <span className="tabular-nums">{shipment.weight_kg} kg</span>
               )}
               <span>{shipment.is_running ? "Rijdend" : "Niet-rijdend"}</span>
               {shipment.requires_winch && (
-                <span className="inline-flex items-center gap-1 text-[#F59E0B]">
-                  <Anchor className="h-3.5 w-3.5" /> Lier verplicht
+                <span className="text-[var(--status-warning)] font-medium">
+                  Lier verplicht
                 </span>
               )}
             </div>
           </div>
 
           <div className="text-left sm:text-right">
-            <div className="inline-flex items-center gap-0.5 text-2xl font-bold tabular-nums text-[#F97316]">
-              <Euro className="h-5 w-5" />
-              {displayPrice != null ? displayPrice : "Op bod"}
+            <div className="text-[20px] font-semibold tabular-nums text-[var(--text-primary)]">
+              {displayPrice != null ? `€${displayPrice}` : "Op bod"}
             </div>
-            <div className="text-xs text-[#94A3B8]">
+            <div className="text-[12px] text-[var(--text-secondary)]">
               {shipment.agreed_price_eur != null
-                ? "Afgesproken ritprijs (excl. BTW)"
+                ? "Afgesproken prijs"
                 : shipment.pricing_mode === "fixed"
-                ? "Vaste meeneemprijs"
-                : "Bieden geopend"}
+                ? "Vaste prijs"
+                : "Bieden"}
             </div>
           </div>
         </div>
 
-        {/* Status Bar */}
+        {/* Flat Status Stepper */}
         {shipment.status === "cancelled" ? (
-          <div className="rounded-[10px] border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-center text-sm font-semibold text-[#FCA5A5]">
-            Deze rit is geannuleerd
+          <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-3 py-2 text-center text-[13px] font-medium text-[var(--status-danger)]">
+            Geannuleerd
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {LINEAR_STEPS.map((step, idx) => {
               const done = currentStepIdx > idx;
               const current = currentStepIdx === idx;
               return (
                 <div
                   key={step}
-                  className={`rounded-[10px] border px-3 py-2.5 text-center transition-colors ${
+                  className={`flex items-center justify-between rounded-[8px] border px-3 py-2 text-[12px] font-medium ${
                     done
-                      ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
+                      ? "border-[var(--status-available)]/40 bg-[var(--status-available)]/10 text-[var(--status-available)]"
                       : current
-                      ? "border-[#F97316] bg-[#F97316]/15 text-[#F8FAFC]"
-                      : "border-[#263554] bg-[#0B1220] text-[#64748B]"
+                      ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  <div className="text-[10px] font-bold uppercase tracking-wider opacity-75">
-                    Stap {idx + 1}
-                  </div>
-                  <div className="mt-0.5 text-xs font-bold">
-                    {SHIPMENT_STATUS_LABELS[step]}
-                  </div>
+                  <span>{SHIPMENT_STATUS_LABELS[step]}</span>
+                  {done && <Check className="h-3.5 w-3.5" />}
                 </div>
               );
             })}
           </div>
         )}
 
-        {/* Pickup -> Dropoff Addresses */}
+        {/* Pickup -> Dropoff */}
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-[10px] border border-[#263554] bg-[#0B1220] p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#10B981]">
-              Ophalen (Afzender)
+          <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+            <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+              Ophaaladres
             </div>
-            <div className="mt-1 text-sm font-bold text-[#F8FAFC]">
+            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
               {shipment.pickup_company || shipment.pickup_city}
             </div>
-            <div className="text-xs text-[#94A3B8]">
+            <div className="text-[12px] text-[var(--text-secondary)]">
               {shipment.pickup_address}, {shipment.pickup_postal_code ?? ""}{" "}
               {shipment.pickup_city} ({shipment.pickup_country})
             </div>
-            {(shipment.pickup_contact_name || shipment.pickup_contact_phone) && (
-              <div className="mt-1.5 text-xs text-[#CBD5E1] tabular-nums">
-                {shipment.pickup_contact_name}{" "}
-                {shipment.pickup_contact_phone &&
-                  `· ${shipment.pickup_contact_phone}`}
-              </div>
-            )}
           </div>
 
-          <div className="rounded-[10px] border border-[#263554] bg-[#0B1220] p-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#F97316]">
-              Afleveren (Ontvanger)
+          <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
+            <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+              Losadres
             </div>
-            <div className="mt-1 text-sm font-bold text-[#F8FAFC]">
+            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
               {shipment.dropoff_company || shipment.dropoff_city}
             </div>
-            <div className="text-xs text-[#94A3B8]">
+            <div className="text-[12px] text-[var(--text-secondary)]">
               {shipment.dropoff_address}, {shipment.dropoff_postal_code ?? ""}{" "}
               {shipment.dropoff_city} ({shipment.dropoff_country})
             </div>
-            {(shipment.dropoff_contact_name ||
-              shipment.dropoff_contact_phone) && (
-              <div className="mt-1.5 text-xs text-[#CBD5E1] tabular-nums">
-                {shipment.dropoff_contact_name}{" "}
-                {shipment.dropoff_contact_phone &&
-                  `· ${shipment.dropoff_contact_phone}`}
-              </div>
-            )}
           </div>
         </div>
 
         {shipment.sender_instructions && (
-          <div className="rounded-[10px] border border-[#263554] bg-[#0B1220] px-4 py-3 text-xs text-[#CBD5E1]">
-            <strong className="text-[#F8FAFC]">Instructies afzender:</strong>{" "}
+          <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-[12px] text-[var(--text-secondary)]">
+            <strong className="text-[var(--text-primary)]">Instructies:</strong>{" "}
             {shipment.sender_instructions}
           </div>
         )}
       </section>
 
-      {/* OPEN SHIPMENT: ACCEPT OR BIDDING */}
+      {/* Open Shipment: Accept or Bid */}
       {shipment.status === "open" && (
-        <section className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#F8FAFC]">
-              {shipment.pricing_mode === "fixed"
-                ? "Direct accepteren (vaste prijs)"
-                : "Biedingen op deze rit"}
-            </h2>
-            <span className="text-xs text-[#94A3B8]">
-              {shipment.pricing_mode === "fixed"
-                ? "Eerste geverifieerde transporteur wint atomisch"
-                : `${offers.length} ${offers.length === 1 ? "bod" : "biedingen"}`}
-            </span>
-          </div>
+        <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+          <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            {shipment.pricing_mode === "fixed"
+              ? "Rit accepteren"
+              : `Biedingen (${offers.length})`}
+          </h2>
 
           {shipment.pricing_mode === "fixed" ? (
             <button
               type="button"
               disabled={actionBusy}
               onClick={handleAcceptFixed}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#F97316] px-6 text-base font-bold text-white hover:bg-[#EA580C] disabled:opacity-50"
+              className="flex min-h-[48px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
-              <Truck className="h-5 w-5" />
-              Direct accepteren voor €{shipment.target_price_eur ?? "-"}
+              Accepteren voor €{shipment.target_price_eur ?? "-"}
             </button>
           ) : (
-            <div className="space-y-4">
-              {/* Place a bid form (for transporters or demo) */}
+            <div className="space-y-3">
               {(userRole === "transporter" || isDemoMode) && (
                 <form
                   onSubmit={handleSubmitBid}
-                  className="grid gap-3 rounded-[10px] border border-[#263554] bg-[#0B1220] p-4 sm:grid-cols-12"
+                  className="grid gap-2.5 sm:grid-cols-12"
                 >
-                  <div className="sm:col-span-3">
-                    <label className="mb-1 block text-xs text-[#94A3B8]">
-                      Jouw bod (€)
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      required
-                      value={bidPrice}
-                      onChange={(e) => setBidPrice(e.target.value)}
-                      placeholder={String(shipment.target_price_eur ?? 320)}
-                      className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm font-bold tabular-nums text-[#F8FAFC]"
-                    />
-                  </div>
-                  <div className="sm:col-span-6">
-                    <label className="mb-1 block text-xs text-[#94A3B8]">
-                      Opmerking (beschikbaarheid / trailer)
-                    </label>
-                    <input
-                      type="text"
-                      value={bidMessage}
-                      onChange={(e) => setBidMessage(e.target.value)}
-                      placeholder="Bijv. morgenochtend ophalen, lier aanwezig"
-                      className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC]"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 flex items-end">
-                    <button
-                      type="submit"
-                      disabled={actionBusy}
-                      className="flex h-12 w-full items-center justify-center rounded-[10px] bg-[#F97316] px-4 text-sm font-semibold text-white hover:bg-[#EA580C]"
-                    >
-                      Bod plaatsen
-                    </button>
-                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={bidPrice}
+                    onChange={(e) => setBidPrice(e.target.value)}
+                    placeholder="Bod (€)"
+                    className="h-12 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold tabular-nums text-[var(--text-primary)] sm:col-span-3"
+                  />
+                  <input
+                    type="text"
+                    value={bidMessage}
+                    onChange={(e) => setBidMessage(e.target.value)}
+                    placeholder="Opmerking (beschikbaarheid / lier)"
+                    className="h-12 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] sm:col-span-6"
+                  />
+                  <button
+                    type="submit"
+                    disabled={actionBusy}
+                    className="min-h-[48px] rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] sm:col-span-3"
+                  >
+                    Bod plaatsen
+                  </button>
                 </form>
               )}
 
-              {/* Existing Offers List */}
               {offers.length === 0 ? (
-                <p className="text-xs text-[#94A3B8]">
-                  Nog geen biedingen ontvangen. Zodra een geverifieerde
-                  transporteur biedt, verschijnt het bod hier.
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  Nog geen biedingen ontvangen.
                 </p>
               ) : (
-                <div className="space-y-2.5">
+                <div className="divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
                   {offers.map((offer) => (
                     <div
                       key={offer.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#263554] bg-[#0B1220] p-4"
+                      className="flex flex-wrap items-center justify-between gap-3 p-3.5"
                     >
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg font-bold tabular-nums text-[#F97316]">
-                            €{offer.price_eur}
-                          </span>
-                          <span className="rounded-full bg-[#1A2742] px-2 py-0.5 text-[11px] font-medium text-[#94A3B8]">
-                            {offer.status}
-                          </span>
+                        <div className="text-[15px] font-semibold tabular-nums text-[var(--text-primary)]">
+                          €{offer.price_eur}
                         </div>
                         {offer.message && (
-                          <p className="mt-1 text-xs text-[#CBD5E1]">
+                          <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
                             {offer.message}
-                          </p>
+                          </div>
                         )}
                       </div>
-
                       {offer.status === "pending" &&
                         (userRole === "dealer" || isDemoMode) && (
                           <button
                             type="button"
                             disabled={actionBusy}
                             onClick={() => handleAcceptOffer(offer)}
-                            className="inline-flex min-h-[48px] items-center gap-1.5 rounded-[10px] bg-[#10B981] px-4 text-xs font-bold text-[#0B1220] hover:bg-[#059669]"
+                            className="min-h-[44px] rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
                           >
-                            <CheckCircle2 className="h-4 w-4" />
-                            Bod accepteren
+                            Accepteren
                           </button>
                         )}
                     </div>
@@ -1155,53 +1067,47 @@ export default function ShipmentDetailPage() {
         </section>
       )}
 
-      {/* PICKUP AUTHORIZATION (NL / DE / EN — AVG SAFE) */}
+      {/* Afhaalmachtiging (NL / DE / EN) */}
       {shipment.status !== "cancelled" && (
-        <section className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 sm:p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <FileCheck2 className="h-5 w-5 text-[#F97316]" />
-              <div>
-                <h2 className="text-base font-bold text-[#F8FAFC]">
-                  Afhaalmachtiging (NL / DE / EN)
-                </h2>
-                <p className="text-xs text-[#94A3B8]">
-                  AVG-veilig: géén ID-kopieën of BSN — alleen chauffeur,
-                  kenteken oprijwagen en controle ter plaatse.
-                </p>
-              </div>
+        <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Afhaalmachtiging (NL / DE / EN)
+              </h2>
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                AVG-veilig zonder ID-scans of BSN.
+              </p>
             </div>
-
             <button
               type="button"
               onClick={() => setAuthOpen((v) => !v)}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-[#F97316] bg-[#F97316]/15 px-4 text-sm font-semibold text-[#F97316] hover:bg-[#F97316]/25"
+              className="min-h-[40px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
             >
-              <FileText className="h-4 w-4" />
-              {authOpen ? "Sluit formulier" : "Afhaalmachtiging maken"}
+              {authOpen ? "Sluiten" : "Afhaalmachtiging maken"}
             </button>
           </div>
 
           {authOpen && (
             <form
               onSubmit={handleGenerateAuthorization}
-              className="space-y-4 rounded-[12px] border border-[#263554] bg-[#0B1220] p-4"
+              className="space-y-3 border-t border-[var(--border-subtle)] pt-3.5"
             >
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <label className="mb-1.5 block text-xs text-[#94A3B8]">
-                    Taal document
+                  <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                    Taal
                   </label>
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1">
                     {(["nl", "de", "en"] as DocLang[]).map((lang) => (
                       <button
                         key={lang}
                         type="button"
                         onClick={() => setAuthLang(lang)}
-                        className={`min-h-[44px] rounded-[8px] border text-xs font-bold uppercase ${
+                        className={`h-10 rounded-[8px] border text-[12px] font-semibold uppercase ${
                           authLang === lang
-                            ? "border-[#F97316] bg-[#F97316] text-white"
-                            : "border-[#263554] bg-[#1A2742] text-[#94A3B8]"
+                            ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
                         }`}
                       >
                         {lang}
@@ -1209,9 +1115,8 @@ export default function ShipmentDetailPage() {
                     ))}
                   </div>
                 </div>
-
                 <div>
-                  <label className="mb-1.5 block text-xs text-[#94A3B8]">
+                  <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
                     Kenteken oprijwagen *
                   </label>
                   <input
@@ -1221,14 +1126,12 @@ export default function ShipmentDetailPage() {
                     onChange={(e) =>
                       setAuthTruckPlate(e.target.value.toUpperCase())
                     }
-                    placeholder="V-123-AB"
-                    className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm font-bold tabular-nums uppercase text-[#F8FAFC]"
+                    className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold tabular-nums uppercase text-[var(--text-primary)]"
                   />
                 </div>
-
                 <div>
-                  <label className="mb-1.5 block text-xs text-[#94A3B8]">
-                    Volledige naam chauffeur *
+                  <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                    Naam chauffeur *
                   </label>
                   <input
                     type="text"
@@ -1236,86 +1139,77 @@ export default function ShipmentDetailPage() {
                     value={authDriverName}
                     onChange={(e) => setAuthDriverName(e.target.value)}
                     placeholder="Mark van Dijk"
-                    className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC]"
+                    className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs text-[#94A3B8]">
-                  AVG-veilige ID-notitie (géén BSN of volledig documentnummer)
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  ID-notitie (optioneel, nooit BSN of volledig documentnummer)
                 </label>
                 <input
                   type="text"
                   maxLength={80}
                   value={authIdNote}
                   onChange={(e) => setAuthIdNote(e.target.value)}
-                  placeholder="ID ter plaatse gecontroleerd"
-                  className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC]"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)]"
                 />
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 text-[11px] text-[#10B981]">
-                  <Shield className="h-3.5 w-3.5" /> AVG-compliant: geen
-                  ID-scans opgeslagen
-                </span>
-                <button
-                  type="submit"
-                  disabled={actionBusy}
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-[#F97316] px-5 text-sm font-semibold text-white hover:bg-[#EA580C]"
-                >
-                  Genereer machtiging ({authLang.toUpperCase()})
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={actionBusy}
+                className="min-h-[44px] rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+              >
+                Machtiging genereren ({authLang.toUpperCase()})
+              </button>
             </form>
           )}
         </section>
       )}
 
-      {/* 6-PHOTO CHECK + BOX 18 + DIGITAL CMR & SIGNATURES */}
+      {/* 6-Foto Check, Vak 18, Handtekening & Release Gate */}
       {shipment.status !== "open" && shipment.status !== "cancelled" && (
-        <section className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 sm:p-6 space-y-6">
-          {/* Phase Switcher */}
-          <div className="grid grid-cols-2 gap-2 rounded-[12px] border border-[#263554] bg-[#0B1220] p-1.5">
+        <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-5">
+          {/* Phase Tabs */}
+          <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
             <button
               type="button"
               onClick={() => {
                 setActivePhase("pickup");
                 setActiveSignerRole("sender");
               }}
-              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[10px] text-sm font-semibold transition-colors ${
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[6px] text-[13px] font-medium ${
                 activePhase === "pickup"
-                  ? "bg-[#1A2742] text-[#F8FAFC]"
-                  : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
-              <span>1. Laden (Pickup)</span>
-              <span className="rounded-full bg-[#0B1220] px-2 py-0.5 text-[11px] tabular-nums text-[#F97316]">
+              <span>Laden</span>
+              <span className="text-[11px] tabular-nums text-[var(--text-secondary)]">
                 {6 - pickupMissing.length}/6
               </span>
             </button>
-
             <button
               type="button"
               onClick={() => {
                 setActivePhase("dropoff");
                 setActiveSignerRole("consignee");
               }}
-              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[10px] text-sm font-semibold transition-colors ${
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-[6px] text-[13px] font-medium ${
                 activePhase === "dropoff"
-                  ? "bg-[#1A2742] text-[#F8FAFC]"
-                  : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                  : "text-[var(--text-secondary)]"
               }`}
             >
-              <span>2. Lossen (Dropoff)</span>
-              <span className="rounded-full bg-[#0B1220] px-2 py-0.5 text-[11px] tabular-nums text-[#10B981]">
+              <span>Lossen</span>
+              <span className="text-[11px] tabular-nums text-[var(--text-secondary)]">
                 {6 - dropoffMissing.length}/6
               </span>
             </button>
           </div>
 
-          {/* 6-Photo Upload Component */}
           <SixPhotoChecklist
             shipmentId={shipment.id}
             phase={activePhase}
@@ -1334,26 +1228,23 @@ export default function ShipmentDetailPage() {
             }
           />
 
-          {/* Box 18 & 19 + Generate CMR */}
-          <div className="space-y-4 border-t border-[#263554] pt-5">
+          {/* CMR Vak 18 & 19 */}
+          <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-[#F59E0B]" />
-                <h3 className="text-sm font-bold text-[#F8FAFC]">
-                  CMR Vak 18 (Schade &amp; Voorbehoud) &amp; Vak 19
-                </h3>
-              </div>
-
-              <div className="flex items-center gap-1.5">
+              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                CMR Vak 18 (Voorbehoud / schade) &amp; Vak 19
+              </h3>
+              <div className="flex items-center gap-1">
                 {(["nl", "de", "en"] as DocLang[]).map((lang) => (
                   <button
                     key={lang}
                     type="button"
+                    disabled={cmrHasAnySignature}
                     onClick={() => setCmrLang(lang)}
-                    className={`h-9 rounded-[8px] border px-2.5 text-xs font-bold uppercase ${
+                    className={`h-8 rounded-[6px] border px-2.5 text-[11px] font-semibold uppercase ${
                       cmrLang === lang
-                        ? "border-[#F97316] bg-[#F97316]/15 text-[#F97316]"
-                        : "border-[#263554] bg-[#1A2742] text-[#94A3B8]"
+                        ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
                     }`}
                   >
                     {lang}
@@ -1364,107 +1255,104 @@ export default function ShipmentDetailPage() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-                  Vak 18 — Voorbehoud en opmerkingen van de vervoerder (schade)
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  Vak 18 — Voorbehoud en schade-opmerkingen
                 </label>
                 <textarea
                   rows={3}
                   disabled={cmrHasAnySignature}
                   value={box18}
                   onChange={(e) => setBox18(e.target.value)}
-                  placeholder="Bijv. steenslag motorkap, lichte kras velg LV, of 'Geen zichtbare schade geconstateerd'."
-                  className="w-full rounded-[10px] border border-[#263554] bg-[#1A2742] p-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F59E0B] focus:outline-none disabled:opacity-60"
+                  placeholder="Schade-opmerkingen of 'Geen zichtbare schade'"
+                  className="w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--status-warning)] focus:outline-none disabled:opacity-60"
                 />
               </div>
-
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-                  Vak 19 — Bijzondere overeenkomsten (optioneel)
+                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                  Vak 19 — Bijzondere overeenkomsten
                 </label>
                 <textarea
                   rows={3}
                   disabled={cmrHasAnySignature}
                   value={box19}
                   onChange={(e) => setBox19(e.target.value)}
-                  placeholder="Bijv. 2 sleutels + kentekenbewijs + COC meegeleverd."
-                  className="w-full rounded-[10px] border border-[#263554] bg-[#1A2742] p-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none disabled:opacity-60"
+                  placeholder="2 sleutels, kentekenbewijs, COC..."
+                  className="w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60"
                 />
               </div>
             </div>
 
             {cmrHasAnySignature ? (
-              <div className="inline-flex items-center gap-2 rounded-[10px] border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-2.5 text-xs font-semibold text-[#10B981]">
-                <Lock className="h-4 w-4" />
-                CMR ({latestCmr?.doc_number}) is vergrendeld na ondertekening
-                (immutable snapshot).
+              <div className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+                <Lock className="h-3.5 w-3.5 text-[var(--status-available)]" />
+                CMR ({latestCmr?.doc_number}) vergrendeld na ondertekening.
               </div>
             ) : (
               <button
                 type="button"
                 disabled={actionBusy}
                 onClick={handleGenerateCmr}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-[#263554] bg-[#1A2742] px-5 text-sm font-semibold text-[#F8FAFC] hover:border-[#F97316]"
+                className="min-h-[44px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-[13px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
               >
-                <FileText className="h-4 w-4 text-[#F97316]" />
                 {latestCmr
                   ? `CMR bijwerken (${latestCmr.doc_number})`
-                  : "Digitale CMR aanmaken"}
+                  : "CMR-vrachtbrief aanmaken"}
               </button>
             )}
           </div>
 
-          {/* Digital Signature Capture */}
-          <div className="space-y-4 border-t border-[#263554] pt-5">
+          {/* Handtekening-canvas */}
+          <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <PenTool className="h-5 w-5 text-[#F97316]" />
-                <h3 className="text-sm font-bold text-[#F8FAFC]">
-                  Digitale CMR-handtekening (
-                  {activePhase === "pickup" ? "Laden" : "Lossen"})
-                </h3>
-              </div>
-
-              {/* Signature Status Pills */}
-              <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                Handtekening ({activePhase === "pickup" ? "Laden" : "Lossen"})
+              </h3>
+              <div className="flex flex-wrap gap-2 text-[11px]">
                 {activePhase === "pickup" ? (
                   <>
-                    <span
-                      className={`rounded-full px-2.5 py-1 font-semibold ${
-                        latestCmr?.pickup_sender_signature_path
-                          ? "bg-[#10B981]/15 text-[#10B981]"
-                          : "bg-[#1A2742] text-[#94A3B8]"
-                      }`}
-                    >
+                    <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[var(--text-secondary)]">
                       Afzender:{" "}
-                      {latestCmr?.pickup_sender_signature_path
-                        ? "Getekend ✓"
-                        : "Open"}
+                      <strong
+                        className={
+                          latestCmr?.pickup_sender_signature_path
+                            ? "text-[var(--status-available)]"
+                            : "text-[var(--text-primary)]"
+                        }
+                      >
+                        {latestCmr?.pickup_sender_signature_path
+                          ? "Getekend"
+                          : "Open"}
+                      </strong>
                     </span>
-                    <span
-                      className={`rounded-full px-2.5 py-1 font-semibold ${
-                        latestCmr?.pickup_carrier_signature_path
-                          ? "bg-[#10B981]/15 text-[#10B981]"
-                          : "bg-[#1A2742] text-[#94A3B8]"
-                      }`}
-                    >
+                    <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[var(--text-secondary)]">
                       Vervoerder:{" "}
-                      {latestCmr?.pickup_carrier_signature_path
-                        ? "Getekend ✓"
-                        : "Open"}
+                      <strong
+                        className={
+                          latestCmr?.pickup_carrier_signature_path
+                            ? "text-[var(--status-available)]"
+                            : "text-[var(--text-primary)]"
+                        }
+                      >
+                        {latestCmr?.pickup_carrier_signature_path
+                          ? "Getekend"
+                          : "Open"}
+                      </strong>
                     </span>
                   </>
                 ) : (
-                  <span
-                    className={`rounded-full px-2.5 py-1 font-semibold ${
-                      latestCmr?.dropoff_consignee_signature_path
-                        ? "bg-[#10B981]/15 text-[#10B981]"
-                        : "bg-[#1A2742] text-[#94A3B8]"
-                    }`}
-                  >
+                  <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[var(--text-secondary)]">
                     Ontvanger:{" "}
-                    {latestCmr?.dropoff_consignee_signature_path
-                      ? "Getekend ✓"
-                      : "Open"}
+                    <strong
+                      className={
+                        latestCmr?.dropoff_consignee_signature_path
+                          ? "text-[var(--status-available)]"
+                          : "text-[var(--text-primary)]"
+                      }
+                    >
+                      {latestCmr?.dropoff_consignee_signature_path
+                        ? "Getekend"
+                        : "Open"}
+                    </strong>
                   </span>
                 )}
               </div>
@@ -1475,90 +1363,76 @@ export default function ShipmentDetailPage() {
                 <button
                   type="button"
                   onClick={() => setActiveSignerRole("sender")}
-                  className={`min-h-[48px] rounded-[10px] border text-xs font-semibold ${
+                  className={`min-h-[48px] rounded-[8px] border text-[12px] font-medium ${
                     activeSignerRole === "sender"
-                      ? "border-[#F97316] bg-[#F97316]/15 text-[#F8FAFC]"
-                      : "border-[#263554] bg-[#0B1220] text-[#94A3B8]"
+                      ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  Vak 22: Handtekening Afzender
+                  Afzender (Vak 22)
                 </button>
                 <button
                   type="button"
                   onClick={() => setActiveSignerRole("carrier")}
-                  className={`min-h-[48px] rounded-[10px] border text-xs font-semibold ${
+                  className={`min-h-[48px] rounded-[8px] border text-[12px] font-medium ${
                     activeSignerRole === "carrier"
-                      ? "border-[#F97316] bg-[#F97316]/15 text-[#F8FAFC]"
-                      : "border-[#263554] bg-[#0B1220] text-[#94A3B8]"
+                      ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  Vak 23: Handtekening Vervoerder
+                  Vervoerder (Vak 23)
                 </button>
               </div>
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-                Naam ondertekenaar (
-                {activeSignerRole === "sender"
-                  ? "Afzender"
-                  : activeSignerRole === "carrier"
-                  ? "Vervoerder / Chauffeur"
-                  : "Ontvanger"}
-                )
+              <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                Naam ondertekenaar
               </label>
               <input
                 type="text"
                 value={signerName}
                 onChange={(e) => setSignerName(e.target.value)}
-                placeholder="Volledige naam voor op CMR"
-                className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3.5 text-sm text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
+                placeholder="Volledige naam"
+                className="h-11 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
               />
             </div>
 
             <SignatureCanvas
               onSave={handleSignCmr}
               saving={signingSaving}
-              saveLabel={`Onderteken als ${
-                activeSignerRole === "sender"
-                  ? "Afzender"
-                  : activeSignerRole === "carrier"
-                  ? "Vervoerder"
-                  : "Ontvanger"
-              }`}
+              saveLabel="Handtekening opslaan"
             />
           </div>
 
-          {/* STRICT 6-FOTO + SIGNATURE GATE CTA */}
-          <div className="border-t border-[#263554] pt-5 space-y-3">
+          {/* Smart Release Gate */}
+          <div className="border-t border-[var(--border-subtle)] pt-5 space-y-2.5">
             {activePhase === "pickup" && shipment.status === "matched" && (
               <>
                 {!canConfirmLoaded && (
-                  <div className="flex items-start gap-2.5 rounded-[10px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3.5 text-xs text-[#FDE68A]">
-                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
-                    <div className="space-y-1">
-                      <div className="font-semibold">
-                        6-foto gate vergrendeld — nog benodigd vóór laden:
-                      </div>
-                      {pickupMissing.length > 0 && (
-                        <div>
-                          • Ontbrekende foto&apos;s ({pickupMissing.length}):{" "}
-                          {pickupMissing
-                            .map(
-                              (s) =>
-                                PHOTO_SLOT_LABELS_NL[
-                                  s as keyof typeof PHOTO_SLOT_LABELS_NL
-                                ]
-                            )
-                            .join(", ")}
-                        </div>
-                      )}
-                      {!pickupSignaturesReady && (
-                        <div>
-                          • Handtekening afzender én vervoerder op digitale CMR
-                        </div>
-                      )}
+                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[12px] text-[var(--text-secondary)] space-y-1">
+                    <div className="font-medium text-[var(--text-primary)]">
+                      Nog vereist voor vrijgave:
                     </div>
+                    {pickupMissing.length > 0 && (
+                      <div>
+                        • {pickupMissing.length} verplichte foto&apos;s (
+                        {pickupMissing
+                          .map(
+                            (s) =>
+                              PHOTO_SLOT_LABELS_NL[
+                                s as keyof typeof PHOTO_SLOT_LABELS_NL
+                              ]
+                          )
+                          .join(", ")}
+                        )
+                      </div>
+                    )}
+                    {!pickupSignaturesReady && (
+                      <div>
+                        • Handtekening afzender en vervoerder op de CMR
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1566,10 +1440,9 @@ export default function ShipmentDetailPage() {
                   type="button"
                   disabled={!canConfirmLoaded || actionBusy}
                   onClick={() => handleTransitionStatus("loaded")}
-                  className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#F97316] px-6 text-base font-bold text-white transition-colors hover:bg-[#EA580C] disabled:cursor-not-allowed disabled:bg-[#1A2742] disabled:text-[#64748B]"
+                  className="flex min-h-[50px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
                 >
-                  <CheckCircle2 className="h-5 w-5" />
-                  Bevestig geladen (status → Geladen)
+                  Bevestig als geladen
                 </button>
               </>
             )}
@@ -1577,29 +1450,27 @@ export default function ShipmentDetailPage() {
             {activePhase === "dropoff" && shipment.status === "loaded" && (
               <>
                 {!canConfirmDelivered && (
-                  <div className="flex items-start gap-2.5 rounded-[10px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3.5 text-xs text-[#FDE68A]">
-                    <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
-                    <div className="space-y-1">
-                      <div className="font-semibold">
-                        6-foto gate vergrendeld — nog benodigd vóór afleveren:
-                      </div>
-                      {dropoffMissing.length > 0 && (
-                        <div>
-                          • Ontbrekende losfoto&apos;s ({dropoffMissing.length}):{" "}
-                          {dropoffMissing
-                            .map(
-                              (s) =>
-                                PHOTO_SLOT_LABELS_NL[
-                                  s as keyof typeof PHOTO_SLOT_LABELS_NL
-                                ]
-                            )
-                            .join(", ")}
-                        </div>
-                      )}
-                      {!dropoffSignatureReady && (
-                        <div>• Handtekening ontvanger (vak 24) op digitale CMR</div>
-                      )}
+                  <div className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[12px] text-[var(--text-secondary)] space-y-1">
+                    <div className="font-medium text-[var(--text-primary)]">
+                      Nog vereist voor aflevering:
                     </div>
+                    {dropoffMissing.length > 0 && (
+                      <div>
+                        • {dropoffMissing.length} verplichte losfoto&apos;s (
+                        {dropoffMissing
+                          .map(
+                            (s) =>
+                              PHOTO_SLOT_LABELS_NL[
+                                s as keyof typeof PHOTO_SLOT_LABELS_NL
+                              ]
+                          )
+                          .join(", ")}
+                        )
+                      </div>
+                    )}
+                    {!dropoffSignatureReady && (
+                      <div>• Handtekening ontvanger (Vak 24) op de CMR</div>
+                    )}
                   </div>
                 )}
 
@@ -1607,10 +1478,9 @@ export default function ShipmentDetailPage() {
                   type="button"
                   disabled={!canConfirmDelivered || actionBusy}
                   onClick={() => handleTransitionStatus("delivered")}
-                  className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#10B981] px-6 text-base font-bold text-[#0B1220] transition-colors hover:bg-[#059669] disabled:cursor-not-allowed disabled:bg-[#1A2742] disabled:text-[#64748B]"
+                  className="flex min-h-[50px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:bg-[var(--bg-elevated)] disabled:text-[var(--text-secondary)]"
                 >
-                  <CheckCircle2 className="h-5 w-5" />
-                  Bevestig afgeleverd (status → Afgeleverd)
+                  Bevestig als afgeleverd
                 </button>
               </>
             )}
@@ -1618,103 +1488,91 @@ export default function ShipmentDetailPage() {
         </section>
       )}
 
-      {/* GENERATED DOCUMENTS FOR THIS SHIPMENT */}
-      <section className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[#F8FAFC]">
-            Documenten van deze rit ({documents.length})
+      {/* Documents List */}
+      <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            Documenten ({documents.length})
           </h2>
           <Link
             href="/documents"
-            className="inline-flex items-center gap-1 text-xs font-medium text-[#F97316] hover:underline"
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-primary)] hover:underline"
           >
-            Alle documenten <ArrowRight className="h-3.5 w-3.5" />
+            Open in Documenten <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
 
         {documents.length === 0 ? (
-          <p className="text-xs text-[#94A3B8]">
-            Nog geen afhaalmachtiging of CMR gegenereerd voor deze rit.
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            Nog geen documenten aangemaakt voor deze rit.
           </p>
         ) : (
-          <div className="space-y-2.5">
-            {documents.map((doc) => {
-              const isCmr = doc.doc_type === "cmr";
-              const isSigned = Boolean(
-                doc.dropoff_consignee_signature_path ||
-                  (doc.pickup_sender_signature_path &&
-                    doc.pickup_carrier_signature_path)
-              );
-              return (
-                <div
-                  key={doc.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-[#263554] bg-[#0B1220] p-4"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold tabular-nums text-[#F8FAFC]">
-                        {doc.doc_number}
-                      </span>
-                      <span className="rounded bg-[#1A2742] px-2 py-0.5 text-[10px] font-bold uppercase text-[#94A3B8]">
-                        {isCmr ? "CMR" : "Machtiging"} · {doc.language}
-                      </span>
-                      {isCmr && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            isSigned
-                              ? "bg-[#10B981]/15 text-[#10B981]"
-                              : "bg-[#F59E0B]/15 text-[#F59E0B]"
-                          }`}
-                        >
-                          {isSigned ? "Ondertekend" : "Concept"}
-                        </span>
-                      )}
+          <div className="divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
+            {documents.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
+              >
+                <div>
+                  <div className="flex items-center gap-2 text-[13px]">
+                    <span className="font-semibold tabular-nums text-[var(--text-primary)]">
+                      {doc.doc_number}
+                    </span>
+                    <span className="rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
+                      {doc.doc_type === "cmr" ? "CMR" : "Machtiging"} ·{" "}
+                      {doc.language}
+                    </span>
+                  </div>
+                  {doc.emailed_to.length > 0 && (
+                    <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                      Gemaild naar: {doc.emailed_to.join(", ")}
                     </div>
-                    {doc.emailed_to.length > 0 && (
-                      <div className="mt-1 text-[11px] text-[#94A3B8]">
-                        Gemaild naar: {doc.emailed_to.join(", ")}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <a
-                      href={
-                        isDemoMode
-                          ? "#demo-pdf"
-                          : `/api/documents/${doc.id}/download`
-                      }
-                      onClick={(e) => {
-                        if (isDemoMode) {
-                          e.preventDefault();
-                          setFeedback({
-                            type: "success",
-                            text: `Demo-modus: live PDF-download loopt via GET /api/documents/${doc.id}/download (302 signed URL).`,
-                          });
-                        }
-                      }}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[#263554] bg-[#1A2742] px-3.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#F97316]"
-                    >
-                      <Download className="h-4 w-4 text-[#F97316]" />
-                      PDF
-                    </a>
-
-                    <button
-                      type="button"
-                      onClick={() => setEmailModalDoc(doc)}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] bg-[#F97316] px-3.5 text-xs font-semibold text-white hover:bg-[#EA580C]"
-                    >
-                      <Mail className="h-4 w-4" />
-                      Mailen
-                    </button>
-                  </div>
+                  )}
                 </div>
-              );
-            })}
+
+                <div className="flex items-center gap-1.5">
+                  <Link
+                    href={`/documents?doc=${encodeURIComponent(doc.id)}`}
+                    className="inline-flex h-9 items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--text-primary)]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Preview
+                  </Link>
+                  <a
+                    href={
+                      isDemoMode
+                        ? "#demo"
+                        : `/api/documents/${doc.id}/download`
+                    }
+                    onClick={(e) => {
+                      if (isDemoMode) {
+                        e.preventDefault();
+                        setFeedback({
+                          type: "success",
+                          text: `Download loopt live via /api/documents/${doc.id}/download.`,
+                        });
+                      }
+                    }}
+                    className="inline-flex h-9 items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[12px] font-medium text-[var(--text-primary)]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    PDF
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setEmailModalDoc(doc)}
+                    className="inline-flex h-9 items-center gap-1 rounded-[8px] bg-[var(--accent-primary)] px-3 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                  >
+                    <Mail className="h-3.5 w-3.5" />
+                    Mailen
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
-        <p className="rounded-[10px] border border-[#263554] bg-[#0B1220] p-3 text-[11px] leading-relaxed text-[#94A3B8]">
+        <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
           {CMR_DISCLAIMER_NL}
         </p>
       </section>
@@ -1727,7 +1585,7 @@ export default function ShipmentDetailPage() {
           docNumber={emailModalDoc.doc_number}
           docTypeLabel={
             emailModalDoc.doc_type === "cmr"
-              ? "Digitale CMR"
+              ? "CMR-vrachtbrief"
               : "Afhaalmachtiging"
           }
           defaultRecipients={emailModalDoc.emailed_to}

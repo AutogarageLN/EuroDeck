@@ -3,21 +3,14 @@
 import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  AlertCircle,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  KeyRound,
-  Mail,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { Building2, Moon, Sun, Truck } from "lucide-react";
+import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/components/lib/supabase-browser";
 import type { UserRole } from "@/components/lib/types";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import { safeNextPath } from "@/lib/validation";
 
 type AuthMode = "signin" | "signup";
@@ -26,6 +19,7 @@ type AuthMethod = "password" | "magic";
 function LoginFormContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { theme, toggleTheme } = useTheme();
   const supabaseReady = isSupabaseConfigured();
 
   const rawNext = searchParams.get("next");
@@ -45,7 +39,7 @@ function LoginFormContent() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(() =>
     callbackError === "auth_callback"
-      ? "De inloglink is ongeldig of verlopen. Vraag een nieuwe Magic Link aan of log in met je wachtwoord."
+      ? "De inloglink is ongeldig of verlopen. Vraag een nieuwe link aan of log in met wachtwoord."
       : null
   );
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -62,12 +56,7 @@ function LoginFormContent() {
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setSuccessMsg(
-        "Demo-modus actief (Supabase keys staan nog niet in .env.local). Je wordt doorgestuurd naar de app."
-      );
-      setTimeout(() => {
-        router.push(resolveDestination(role));
-      }, 700);
+      router.push(resolveDestination(role));
       return;
     }
 
@@ -96,9 +85,7 @@ function LoginFormContent() {
           },
         });
         if (error) throw error;
-        setSuccessMsg(
-          "Magic link verstuurd! Controleer je inbox om direct in te loggen."
-        );
+        setSuccessMsg("Inloglink verzonden. Controleer uw inbox.");
       } else if (mode === "signin") {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -114,14 +101,12 @@ function LoginFormContent() {
             .select("role")
             .eq("id", userId)
             .single();
-          if (profile?.role === "transporter") {
-            resolvedRole = "transporter";
-          }
+          if (profile?.role === "transporter") resolvedRole = "transporter";
         }
         router.push(resolveDestination(resolvedRole));
       } else {
         if (!companyName.trim()) {
-          setErrorMsg("Vul je bedrijfsnaam in om te registreren.");
+          setErrorMsg("Vul uw bedrijfsnaam in om te registreren.");
           setLoading(false);
           return;
         }
@@ -157,399 +142,323 @@ function LoginFormContent() {
         }
 
         setSuccessMsg(
-          "Account aangemaakt! Bevestig je e-mailadres via de link in je inbox en log daarna in."
+          "Account aangemaakt. Bevestig uw e-mailadres via de link in uw inbox."
         );
       }
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Er ging iets mis bij het inloggen.";
-      setErrorMsg(msg);
+      setErrorMsg(
+        err instanceof Error
+          ? err.message
+          : "Inloggen is mislukt. Controleer uw gegevens."
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0B1220] flex flex-col lg:flex-row">
-      {/* Left Branding Panel (Desktop) */}
-      <aside className="hidden lg:flex lg:w-[44%] flex-col justify-between border-r border-[#263554] bg-[#111B2E] p-10 relative overflow-hidden">
-        <div className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-[#F97316]/12 blur-3xl" />
+    <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center px-4 py-10 relative">
+      {/* Subtle Theme Switcher top-right */}
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label="Wissel thema"
+        className="fixed top-4 right-4 z-20 flex h-10 w-10 cursor-pointer items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+      >
+        {theme === "dark" ? (
+          <Sun className="h-4 w-4" strokeWidth={1.75} />
+        ) : (
+          <Moon className="h-4 w-4" strokeWidth={1.75} />
+        )}
+      </button>
 
-        <Link href="/" className="relative z-10 inline-flex items-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/brand/eurodeck-logo.svg"
-            alt="EuroDeck"
-            className="h-10 w-auto"
-          />
-        </Link>
-
-        <div className="relative z-10 max-w-md space-y-6">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#263554] bg-[#1A2742] px-3 py-1 text-xs font-medium text-[#94A3B8]">
-            <span className="h-2 w-2 rounded-full bg-[#10B981]" />
-            NL · DE · BE · FR · PL · IT
-          </div>
-          <h1 className="text-3xl font-bold leading-tight text-[#F8FAFC]">
-            Direct contact tussen{" "}
-            <span className="text-[#F97316]">autohandelaren</span> en{" "}
-            <span className="text-[#F97316]">autotransporteurs</span>.
-          </h1>
-          <p className="text-sm leading-relaxed text-[#94A3B8]">
-            Zie live waar lege laadplekken rijden, genereer in seconden een
-            AVG-veilige afhaalmachtiging (NL/DE/EN) en leg laden &amp; lossen
-            vast met 6 verplichte foto&apos;s en digitale CMR.
+      <div className="w-full max-w-[420px] space-y-6">
+        <div className="flex flex-col items-center text-center">
+          <Link href="/map">
+            <EuroDeckLogo />
+          </Link>
+          <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
+            Europees B2B autotransport &amp; digitale CMR
           </p>
-
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="rounded-[14px] border border-[#263554] bg-[#0B1220]/70 p-4">
-              <div className="text-xl font-bold tabular-nums text-[#F8FAFC]">
-                24u
-              </div>
-              <div className="mt-1 text-xs text-[#94A3B8]">
-                Auto-vervaltijd pins — nooit dode beschikbaarheid
-              </div>
-            </div>
-            <div className="rounded-[14px] border border-[#263554] bg-[#0B1220]/70 p-4">
-              <div className="text-xl font-bold tabular-nums text-[#F97316]">
-                6-foto
-              </div>
-              <div className="mt-1 text-xs text-[#94A3B8]">
-                Audit-gate bij laden &amp; lossen + vak 18 schade
-              </div>
-            </div>
-          </div>
         </div>
 
-        <p className="relative z-10 text-xs text-[#94A3B8]">
-          © 2026 EuroDeck B2B · Alleen voor zakelijke autobedrijven en erkende
-          transporteurs.
-        </p>
-      </aside>
-
-      {/* Right Auth Form */}
-      <div className="flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6 lg:px-12">
-        <div className="w-full max-w-md">
-          {/* Mobile Logo */}
-          <div className="mb-6 flex items-center justify-between lg:hidden">
-            <Link href="/">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/eurodeck-logo.svg"
-                alt="EuroDeck"
-                className="h-9 w-auto"
-              />
-            </Link>
-            <Link
-              href="/map"
-              className="text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
+        <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+          {/* Tabs */}
+          <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signin");
+                setErrorMsg(null);
+                setSuccessMsg(null);
+              }}
+              className={`h-9 rounded-[6px] text-[13px] font-medium transition-colors ${
+                mode === "signin"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
             >
-              Bekijk demo-kaart →
-            </Link>
+              Inloggen
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("signup");
+                setErrorMsg(null);
+                setSuccessMsg(null);
+              }}
+              className={`h-9 rounded-[6px] text-[13px] font-medium transition-colors ${
+                mode === "signup"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              Registreren
+            </button>
           </div>
 
-          {!supabaseReady && (
-            <div className="mb-4 flex items-start gap-2.5 rounded-[10px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 p-3 text-xs text-[#F8FAFC]">
-              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#F59E0B]" />
+          <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {/* Role selection on signup (or demo mode) */}
+            {(mode === "signup" || !supabaseReady) && (
               <div>
-                <span className="font-semibold">Demo Preview Modus:</span>{" "}
-                Supabase env vars zijn nog niet ingesteld. Kies een rol en klik
-                op doorgaan om direct naar de live UI te gaan.
-              </div>
-            </div>
-          )}
-
-          <div className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-6 sm:p-7 shadow-xl">
-            {/* Signin / Signup Switch */}
-            <div className="grid grid-cols-2 gap-1.5 rounded-[10px] bg-[#0B1220] p-1 border border-[#263554]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signin");
-                  setErrorMsg(null);
-                  setSuccessMsg(null);
-                }}
-                className={`min-h-[42px] rounded-[8px] text-sm font-semibold transition-colors ${
-                  mode === "signin"
-                    ? "bg-[#1A2742] text-[#F8FAFC]"
-                    : "text-[#94A3B8] hover:text-[#F8FAFC]"
-                }`}
-              >
-                Inloggen
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("signup");
-                  setErrorMsg(null);
-                  setSuccessMsg(null);
-                }}
-                className={`min-h-[42px] rounded-[8px] text-sm font-semibold transition-colors ${
-                  mode === "signup"
-                    ? "bg-[#1A2742] text-[#F8FAFC]"
-                    : "text-[#94A3B8] hover:text-[#F8FAFC]"
-                }`}
-              >
-                Account aanmaken
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              {/* Role selector (shown on signup or demo mode) */}
-              {(mode === "signup" || !supabaseReady) && (
-                <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#94A3B8]">
-                    Kies jouw rol
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setRole("dealer")}
-                      className={`flex min-h-[72px] flex-col items-start justify-center rounded-[10px] border p-3 text-left transition-colors ${
+                <label className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Rol
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setRole("dealer")}
+                    className={`flex items-center gap-2.5 rounded-[8px] border p-3 text-left transition-colors ${
+                      role === "dealer"
+                        ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    }`}
+                  >
+                    <Building2
+                      className={`h-4 w-4 shrink-0 ${
                         role === "dealer"
-                          ? "border-[#F97316] bg-[#F97316]/10 text-[#F8FAFC]"
-                          : "border-[#263554] bg-[#0B1220] text-[#94A3B8] hover:border-[#3A4F7A]"
+                          ? "text-[var(--accent-primary)]"
+                          : "text-[var(--text-secondary)]"
                       }`}
-                    >
-                      <Building2
-                        className={`h-5 w-5 ${
-                          role === "dealer"
-                            ? "text-[#F97316]"
-                            : "text-[#94A3B8]"
-                        }`}
-                      />
-                      <span className="mt-1.5 text-sm font-semibold text-[#F8FAFC]">
-                        Handelaar
-                      </span>
-                      <span className="text-[11px] text-[#94A3B8]">
-                        Ritten aanbieden
-                      </span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setRole("transporter")}
-                      className={`flex min-h-[72px] flex-col items-start justify-center rounded-[10px] border p-3 text-left transition-colors ${
-                        role === "transporter"
-                          ? "border-[#F97316] bg-[#F97316]/10 text-[#F8FAFC]"
-                          : "border-[#263554] bg-[#0B1220] text-[#94A3B8] hover:border-[#3A4F7A]"
-                      }`}
-                    >
-                      <Truck
-                        className={`h-5 w-5 ${
-                          role === "transporter"
-                            ? "text-[#F97316]"
-                            : "text-[#94A3B8]"
-                        }`}
-                      />
-                      <span className="mt-1.5 text-sm font-semibold text-[#F8FAFC]">
-                        Transporteur
-                      </span>
-                      <span className="text-[11px] text-[#94A3B8]">
-                        Plekken op kaart
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* Auth method toggle */}
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[#94A3B8]">Inlogmethode</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setMethod("password")}
-                    className={`rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
-                      method === "password"
-                        ? "bg-[#1A2742] text-[#F8FAFC]"
-                        : "text-[#94A3B8] hover:text-[#F8FAFC]"
-                    }`}
-                  >
-                    Wachtwoord
+                      strokeWidth={1.75}
+                    />
+                    <div>
+                      <div className="text-[13px] font-semibold">Handelaar</div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Ritten plaatsen
+                      </div>
+                    </div>
                   </button>
+
                   <button
                     type="button"
-                    onClick={() => setMethod("magic")}
-                    className={`rounded-[6px] px-2.5 py-1 font-medium transition-colors ${
-                      method === "magic"
-                        ? "bg-[#1A2742] text-[#F8FAFC]"
-                        : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                    onClick={() => setRole("transporter")}
+                    className={`flex items-center gap-2.5 rounded-[8px] border p-3 text-left transition-colors ${
+                      role === "transporter"
+                        ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                        : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    Magic Link
+                    <Truck
+                      className={`h-4 w-4 shrink-0 ${
+                        role === "transporter"
+                          ? "text-[var(--accent-primary)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                    <div>
+                      <div className="text-[13px] font-semibold">
+                        Transporteur
+                      </div>
+                      <div className="text-[11px] text-[var(--text-secondary)]">
+                        Plekken delen
+                      </div>
+                    </div>
                   </button>
                 </div>
               </div>
+            )}
 
-              {/* Email */}
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="text-[var(--text-secondary)]">Methode</span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setMethod("password")}
+                  className={`rounded-[6px] px-2 py-1 font-medium ${
+                    method === "password"
+                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  Wachtwoord
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMethod("magic")}
+                  className={`rounded-[6px] px-2 py-1 font-medium ${
+                    method === "magic"
+                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  E-maillink
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-email"
+                className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+              >
+                Zakelijk e-mailadres
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                required={supabaseReady}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="planning@bedrijf.nl"
+                className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
+              />
+            </div>
+
+            {method === "password" && (
               <div>
                 <label
-                  htmlFor="email"
-                  className="mb-1.5 block text-xs font-medium text-[#94A3B8]"
+                  htmlFor="login-password"
+                  className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
                 >
-                  Zakelijk e-mailadres
+                  Wachtwoord
                 </label>
-                <div className="relative">
-                  <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-                  <input
-                    id="email"
-                    type="email"
-                    required={supabaseReady}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="planning@autobedrijf.nl"
-                    className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
-                  />
-                </div>
+                <input
+                  id="login-password"
+                  type="password"
+                  required={supabaseReady}
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimaal 6 tekens"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
               </div>
+            )}
 
-              {/* Password */}
-              {method === "password" && (
-                <div>
-                  <label
-                    htmlFor="password"
-                    className="mb-1.5 block text-xs font-medium text-[#94A3B8]"
-                  >
-                    Wachtwoord
-                  </label>
-                  <div className="relative">
-                    <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+            {mode === "signup" && (
+              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-3">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="signup-company"
+                      className="mb-1 block text-[12px] text-[var(--text-secondary)]"
+                    >
+                      Bedrijfsnaam *
+                    </label>
                     <input
-                      id="password"
-                      type="password"
+                      id="signup-company"
+                      type="text"
                       required={supabaseReady}
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Minimaal 6 tekens"
-                      className="h-12 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] pl-10 pr-3.5 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
+                      value={companyName}
+                      onChange={(e) => setCompanyName(e.target.value)}
+                      placeholder="Auto B.V."
+                      className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="signup-contact"
+                      className="mb-1 block text-[12px] text-[var(--text-secondary)]"
+                    >
+                      Contactpersoon
+                    </label>
+                    <input
+                      id="signup-contact"
+                      type="text"
+                      value={contactName}
+                      onChange={(e) => setContactName(e.target.value)}
+                      placeholder="Jan de Vries"
+                      className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                     />
                   </div>
                 </div>
-              )}
-
-              {/* Quick Onboarding Fields for Signup */}
-              {mode === "signup" && (
-                <div className="space-y-3 rounded-[10px] border border-[#263554] bg-[#0B1220]/70 p-3.5">
-                  <div className="text-xs font-semibold text-[#F8FAFC]">
-                    Snelle B2B-onboarding
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label
+                      htmlFor="signup-kvk"
+                      className="mb-1 block text-[12px] text-[var(--text-secondary)]"
+                    >
+                      KvK / BTW
+                    </label>
+                    <input
+                      id="signup-kvk"
+                      type="text"
+                      value={kvkOrVat}
+                      onChange={(e) => setKvkOrVat(e.target.value)}
+                      placeholder="NL861234567B01"
+                      className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    />
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="company"
-                        className="mb-1 block text-xs text-[#94A3B8]"
-                      >
-                        Bedrijfsnaam *
-                      </label>
-                      <input
-                        id="company"
-                        type="text"
-                        required={supabaseReady}
-                        value={companyName}
-                        onChange={(e) => setCompanyName(e.target.value)}
-                        placeholder="Brabant Auto B.V."
-                        className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="contact"
-                        className="mb-1 block text-xs text-[#94A3B8]"
-                      >
-                        Contactpersoon
-                      </label>
-                      <input
-                        id="contact"
-                        type="text"
-                        value={contactName}
-                        onChange={(e) => setContactName(e.target.value)}
-                        placeholder="Jan de Vries"
-                        className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
-                      />
-                    </div>
+                  <div>
+                    <label
+                      htmlFor="signup-city"
+                      className="mb-1 block text-[12px] text-[var(--text-secondary)]"
+                    >
+                      Plaats
+                    </label>
+                    <input
+                      id="signup-city"
+                      type="text"
+                      value={city}
+                      onChange={(e) => setCity(e.target.value)}
+                      placeholder="Eindhoven"
+                      className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                    />
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="kvk"
-                        className="mb-1 block text-xs text-[#94A3B8]"
-                      >
-                        KvK / BTW-nummer
-                      </label>
-                      <input
-                        id="kvk"
-                        type="text"
-                        value={kvkOrVat}
-                        onChange={(e) => setKvkOrVat(e.target.value)}
-                        placeholder="NL861234567B01"
-                        className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm tabular-nums text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="city"
-                        className="mb-1 block text-xs text-[#94A3B8]"
-                      >
-                        Vestigingsplaats
-                      </label>
-                      <input
-                        id="city"
-                        type="text"
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder="Eindhoven"
-                        className="h-11 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-[#94A3B8]">
-                    Je standaard handtekening voor CMR&apos;s kun je direct na
-                    registratie instellen op{" "}
-                    <span className="text-[#F8FAFC]">/profile</span>.
-                  </p>
                 </div>
-              )}
+              </div>
+            )}
 
-              {errorMsg && (
-                <div className="flex items-start gap-2 rounded-[10px] border border-[#EF4444]/40 bg-[#EF4444]/10 p-3 text-xs text-[#FCA5A5]">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
-                  <span>{errorMsg}</span>
-                </div>
-              )}
+            {errorMsg && (
+              <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-3 py-2.5 text-[12px] text-[var(--status-danger)]">
+                {errorMsg}
+              </div>
+            )}
 
-              {successMsg && (
-                <div className="flex items-start gap-2 rounded-[10px] border border-[#10B981]/40 bg-[#10B981]/10 p-3 text-xs text-[#A7F3D0]">
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
-                  <span>{successMsg}</span>
-                </div>
-              )}
+            {successMsg && (
+              <div className="rounded-[8px] border border-[var(--status-available)]/40 bg-[var(--status-available)]/10 px-3 py-2.5 text-[12px] text-[var(--status-available)]">
+                {successMsg}
+              </div>
+            )}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-[#F97316] px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#EA580C] disabled:opacity-50"
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            >
+              {loading
+                ? "Bezig..."
+                : method === "magic"
+                ? "Inloglink versturen"
+                : mode === "signin"
+                ? "Inloggen"
+                : "Account aanmaken"}
+            </button>
+          </form>
+
+          {!supabaseReady && (
+            <p className="mt-4 border-t border-[var(--border-subtle)] pt-3 text-center text-[11px] text-[var(--text-secondary)]">
+              Demo-omgeving actief ·{" "}
+              <Link
+                href="/map"
+                className="text-[var(--text-primary)] underline underline-offset-2"
               >
-                {loading
-                  ? "Bezig..."
-                  : method === "magic"
-                  ? "Stuur Magic Link"
-                  : mode === "signin"
-                  ? "Inloggen bij EuroDeck"
-                  : "Registreren & doorgaan"}
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
-
-            <div className="mt-5 border-t border-[#263554] pt-4 flex items-center justify-between text-xs text-[#94A3B8]">
-              <Link href="/map" className="hover:text-[#F8FAFC]">
-                Naar live Europa-kaart
+                Direct naar Chauffeurs
               </Link>
-              <Link href="/driver" className="hover:text-[#F8FAFC]">
-                Naar Chauffeur PWA
-              </Link>
-            </div>
-          </div>
+            </p>
+          )}
         </div>
       </div>
     </div>
@@ -560,7 +469,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#0B1220] flex items-center justify-center text-sm text-[#94A3B8]">
+        <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center text-[13px] text-[var(--text-secondary)]">
           Laden...
         </div>
       }

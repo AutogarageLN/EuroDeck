@@ -1,13 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Camera,
-  CheckCircle2,
-  ImagePlus,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
+import { Camera, Check, ImagePlus, Loader2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/components/lib/supabase-browser";
 import {
   REQUIRED_PHOTO_SLOTS,
@@ -38,11 +32,6 @@ interface SixPhotoChecklistProps {
 const TARGET_JPEG_MAX_BYTES = 1.5 * 1024 * 1024;
 const MAX_PHOTO_DIMENSION = 1600;
 
-/**
- * Converteert en verkleint foto's client-side naar JPEG <= 1,5 MB zodat alle
- * foto's gegarandeerd worden ingesloten in het CMR-PDF foto-overzicht (pdf-lib
- * ondersteunt alleen JPEG/PNG tot 3 MB/foto en 8 MB totaal).
- */
 async function compressImageToJpeg(file: File): Promise<File> {
   if (typeof window === "undefined") return file;
   try {
@@ -54,14 +43,13 @@ async function compressImageToJpeg(file: File): Promise<File> {
         el.onerror = () => reject(new Error("decode_failed"));
         el.src = objectUrl;
       });
-
       const scale = Math.min(
         1,
-        MAX_PHOTO_DIMENSION / Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
+        MAX_PHOTO_DIMENSION /
+          Math.max(img.naturalWidth || 1, img.naturalHeight || 1)
       );
       const width = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
       const height = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
-
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -83,7 +71,6 @@ async function compressImageToJpeg(file: File): Promise<File> {
       URL.revokeObjectURL(objectUrl);
     }
   } catch {
-    // Fallback voor formaten die de browser niet in canvas kan decoderen (bijv. HEIC op desktop)
     return file;
   }
 }
@@ -182,10 +169,7 @@ export function SixPhotoChecklist({
 
       const { error: uploadErr } = await supabase.storage
         .from(BUCKETS.photos)
-        .upload(storagePath, processedFile, {
-          contentType,
-          upsert: false,
-        });
+        .upload(storagePath, processedFile, { contentType, upsert: false });
       if (uploadErr) throw uploadErr;
 
       const { data: inserted, error: insertErr } = await supabase
@@ -202,13 +186,9 @@ export function SixPhotoChecklist({
         })
         .select("*")
         .single();
-
       if (insertErr) throw insertErr;
 
-      onPhotoUploaded({
-        ...(inserted as ShipmentPhotoRow),
-        previewUrl,
-      });
+      onPhotoUploaded({ ...(inserted as ShipmentPhotoRow), previewUrl });
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : "Uploaden van foto mislukt."
@@ -218,7 +198,6 @@ export function SixPhotoChecklist({
     }
   };
 
-  // Demo quick-fill helper for testing the 6-foto gate smoothly without needing 6 camera photos on desktop
   const handleDemoFillAll = () => {
     if (!isDemoMode) return;
     REQUIRED_PHOTO_SLOTS.forEach((slot) => {
@@ -241,126 +220,120 @@ export function SixPhotoChecklist({
 
   return (
     <div className="space-y-4">
-      {/* Progress Header */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-[#F8FAFC]">
-            Verplichte 6-foto check ({phase === "pickup" ? "Laden" : "Lossen"})
+          <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+            6-foto controle ({phase === "pickup" ? "Laden" : "Lossen"})
           </h3>
-          <p className="text-xs text-[#94A3B8]">
-            Alle 6 foto-slots zijn verplicht voordat de ritstatus verder mag.
+          <p className="text-[12px] text-[var(--text-secondary)]">
+            Alle 6 verplichte hoeken moeten zijn vastgelegd voor vrijgave.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tabular-nums ${
+            className={`inline-flex items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] font-semibold tabular-nums ${
               completedCount === 6
-                ? "border-[#10B981]/50 bg-[#10B981]/15 text-[#10B981]"
-                : "border-[#F59E0B]/40 bg-[#F59E0B]/10 text-[#F59E0B]"
+                ? "border-[var(--status-available)]/40 bg-[var(--status-available)]/10 text-[var(--status-available)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-primary)]"
             }`}
           >
-            {completedCount === 6 && <CheckCircle2 className="h-3.5 w-3.5" />}
-            {completedCount}/6 verplicht
+            {completedCount === 6 && <Check className="h-3.5 w-3.5" />}
+            {completedCount}/6 voltooid
           </span>
 
           {isDemoMode && completedCount < 6 && !disabled && (
             <button
               type="button"
               onClick={handleDemoFillAll}
-              className="rounded-[8px] border border-[#263554] bg-[#1A2742] px-2.5 py-1 text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
+              className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
-              Demo: vul 6 slots
+              Demo: vul 6 foto&apos;s
             </button>
           )}
         </div>
       </div>
 
-      {/* Progress Bar */}
-      <div className="h-2 w-full overflow-hidden rounded-full bg-[#0B1220]">
+      {/* Flat progress bar */}
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-elevated)]">
         <div
-          className={`h-full transition-all duration-300 ${
-            completedCount === 6 ? "bg-[#10B981]" : "bg-[#F97316]"
+          className={`h-full transition-all duration-200 ${
+            completedCount === 6
+              ? "bg-[var(--status-available)]"
+              : "bg-[var(--accent-primary)]"
           }`}
           style={{ width: `${(completedCount / 6) * 100}%` }}
         />
       </div>
 
       {uploadError && (
-        <div className="rounded-[10px] border border-[#EF4444]/40 bg-[#EF4444]/10 px-3.5 py-2.5 text-xs text-[#FCA5A5]">
+        <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-3 py-2 text-[12px] text-[var(--status-danger)]">
           {uploadError}
         </div>
       )}
 
-      {/* 6 Required Slots Grid */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Clean 3x2 / 2x3 Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {REQUIRED_PHOTO_SLOTS.map((slot) => {
           const existing = getSlotPhoto(slot);
           const isUploading = uploadingSlot === slot;
           return (
             <div
               key={slot}
-              className={`flex flex-col justify-between rounded-[12px] border p-3.5 transition-colors ${
+              className={`flex flex-col justify-between rounded-[10px] border p-3 ${
                 existing
-                  ? "border-[#10B981]/50 bg-[#10B981]/5"
-                  : "border-[#263554] bg-[#0B1220]"
+                  ? "border-[var(--status-available)]/40 bg-[var(--bg-canvas)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)]"
               }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-xs font-semibold text-[#F8FAFC]">
+                  <span className="text-[12px] font-medium leading-snug text-[var(--text-primary)]">
                     {PHOTO_SLOT_LABELS_NL[slot]}
                   </span>
                   {existing ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
-                  ) : (
-                    <span className="shrink-0 rounded bg-[#EF4444]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#FCA5A5]">
-                      Verplicht
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--status-available)] text-white">
+                      <Check className="h-3 w-3" strokeWidth={2.5} />
                     </span>
+                  ) : (
+                    <span className="h-2 w-2 mt-1 shrink-0 rounded-full bg-[var(--status-danger)]" />
                   )}
                 </div>
 
                 {existing?.previewUrl ? (
-                  <div className="mt-2.5 overflow-hidden rounded-[8px] border border-[#263554]">
+                  <div className="mt-2.5 overflow-hidden rounded-[6px] border border-[var(--border-subtle)]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={existing.previewUrl}
                       alt={PHOTO_SLOT_LABELS_NL[slot]}
-                      className="h-24 w-full object-cover"
+                      className="h-20 w-full object-cover"
                     />
                   </div>
                 ) : existing ? (
-                  <div className="mt-2.5 flex h-16 items-center justify-center gap-1.5 rounded-[8px] border border-[#10B981]/30 bg-[#111B2E] text-xs text-[#10B981]">
-                    <ShieldCheck className="h-4 w-4" />
-                    Opgeslagen met tijdstempel
+                  <div className="mt-2.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-[11px] text-[var(--status-available)]">
+                    Geüpload
                   </div>
                 ) : null}
-
-                {existing?.note && (
-                  <p className="mt-1.5 text-[11px] text-[#94A3B8]">
-                    Notitie: {existing.note}
-                  </p>
-                )}
               </div>
 
               <label
-                className={`mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-xs font-semibold transition-colors ${
+                className={`mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[12px] font-medium transition-colors ${
                   disabled
-                    ? "cursor-not-allowed border-[#263554] bg-[#111B2E] text-[#64748B]"
+                    ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] opacity-50"
                     : existing
-                    ? "border-[#263554] bg-[#1A2742] text-[#F8FAFC] hover:bg-[#223254]"
-                    : "border-[#F97316]/60 bg-[#F97316]/15 text-[#F97316] hover:bg-[#F97316]/25"
+                    ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
                 }`}
               >
                 {isUploading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Uploaden...
                   </>
                 ) : (
                   <>
-                    <Camera className="h-4 w-4" />
-                    {existing ? "Foto vervangen" : "Maak / kies foto"}
+                    <Camera className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    {existing ? "Vervangen" : "Foto maken"}
                   </>
                 )}
                 <input
@@ -381,18 +354,13 @@ export function SixPhotoChecklist({
         })}
       </div>
 
-      {/* Optional Unlimited Extra Damage Photos */}
-      <div className="rounded-[12px] border border-[#263554] bg-[#0B1220] p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-xs font-semibold text-[#F8FAFC]">
-              Extra schadefoto&apos;s (optioneel, onbeperkt)
-            </div>
-            <div className="text-[11px] text-[#94A3B8]">
-              Voeg detailfoto&apos;s toe van krassen, deuken, velgen of steenslag.
-            </div>
-          </div>
-          <span className="text-xs font-semibold tabular-nums text-[#94A3B8]">
+      {/* Extra Damage Photos */}
+      <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5 space-y-2.5">
+        <div className="flex items-center justify-between text-[12px]">
+          <span className="font-medium text-[var(--text-primary)]">
+            Extra schadefoto&apos;s (optioneel)
+          </span>
+          <span className="tabular-nums text-[var(--text-secondary)]">
             {extraPhotos.length} toegevoegd
           </span>
         </div>
@@ -403,17 +371,16 @@ export function SixPhotoChecklist({
             value={damageNote}
             onChange={(e) => setDamageNote(e.target.value)}
             disabled={disabled}
-            placeholder="Korte omschrijving (bijv. kras achterbumper links)"
-            className="h-12 flex-1 rounded-[10px] border border-[#263554] bg-[#1A2742] px-3.5 text-sm text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
+            placeholder="Omschrijving (bijv. kras velg linksvoor)"
+            className="h-12 flex-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
-
           <label
-            className={`flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#263554] bg-[#1A2742] px-4 text-xs font-semibold text-[#F8FAFC] hover:border-[#F97316]/60 ${
+            className={`flex min-h-[48px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] ${
               disabled ? "cursor-not-allowed opacity-50" : ""
             }`}
           >
-            <ImagePlus className="h-4 w-4 text-[#F97316]" />
-            Extra foto toevoegen
+            <ImagePlus className="h-4 w-4 text-[var(--text-secondary)]" />
+            Extra foto
             <input
               type="file"
               accept="image/*"
@@ -422,7 +389,11 @@ export function SixPhotoChecklist({
               className="hidden"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                void handleFileChange("extra_damage", f, damageNote.trim() || undefined);
+                void handleFileChange(
+                  "extra_damage",
+                  f,
+                  damageNote.trim() || undefined
+                );
                 setDamageNote("");
                 e.target.value = "";
               }}
@@ -431,19 +402,14 @@ export function SixPhotoChecklist({
         </div>
 
         {extraPhotos.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-1">
+          <div className="flex flex-wrap gap-1.5">
             {extraPhotos.map((p, idx) => (
-              <div
+              <span
                 key={p.id}
-                className="flex items-center gap-2 rounded-[8px] border border-[#263554] bg-[#111B2E] px-2.5 py-1.5 text-xs text-[#F8FAFC]"
+                className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1 text-[11px] text-[var(--text-secondary)]"
               >
-                <span className="font-semibold text-[#F59E0B]">
-                  #{idx + 1}
-                </span>
-                <span className="max-w-[200px] truncate text-[#94A3B8]">
-                  {p.note || "Extra schadefoto"}
-                </span>
-              </div>
+                #{idx + 1} {p.note || "Schadefoto"}
+              </span>
             ))}
           </div>
         )}

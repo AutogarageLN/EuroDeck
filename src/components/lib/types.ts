@@ -41,7 +41,7 @@ export const TRAILER_TYPE_LABELS: Record<TrailerType, string> = {
 
 export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
   open: "Open",
-  matched: "Gematcht",
+  matched: "Gematched",
   loaded: "Geladen",
   delivered: "Afgeleverd",
   cancelled: "Geannuleerd",

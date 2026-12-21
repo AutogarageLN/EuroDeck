@@ -1,29 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="EuroDeck icoon">
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="#111B2E" stroke="#263554" stroke-width="2" />
+  <rect x="2" y="2" width="60" height="60" rx="12" fill="#161618" stroke="#2A2A2F" stroke-width="2" />
   <!-- Twee parallelle oprijplaten -->
-  <path
-    d="M12 44L27 25H34L19 44H12Z"
-    fill="#F8FAFC"
-  />
-  <path
-    d="M23 44L38 25H45L30 44H23Z"
-    fill="#94A3B8"
-  />
+  <path d="M12 44L27 25H34L19 44H12Z" fill="#F4F4F5" />
+  <path d="M23 44L38 25H45L30 44H23Z" fill="#A1A1AA" />
   <!-- Voorwaartse pijl -->
-  <path
-    d="M36 18H49V31"
-    stroke="#F97316"
-    stroke-width="4.5"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <path
-    d="M34 33L49 18"
-    stroke="#F97316"
-    stroke-width="4.5"
-    stroke-linecap="round"
-  />
+  <path d="M36 18H49V31" stroke="#F97316" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M34 33L49 18" stroke="#F97316" stroke-width="4.5" stroke-linecap="round" />
   <!-- Locatiepin-punt -->
-  <circle cx="48" cy="44" r="6" fill="#F97316" />
-  <circle cx="48" cy="44" r="2.2" fill="#0B1220" />
+  <circle cx="48" cy="44" r="5.5" fill="#F97316" />
+  <circle cx="48" cy="44" r="2" fill="#161618" />
 </svg>

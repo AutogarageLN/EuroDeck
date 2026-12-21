@@ -1,149 +1,192 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  FileText,
-  LogIn,
-  Map,
-  Plus,
-  Truck,
-  UserCircle2,
   ClipboardList,
+  FileText,
+  LogOut,
+  MapPin,
+  Moon,
+  Sun,
+  Truck,
+  User,
 } from "lucide-react";
+import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
+import { getSupabaseBrowserClient } from "@/components/lib/supabase-browser";
+import { useTheme } from "@/components/theme/ThemeProvider";
 
-const NAV_ITEMS = [
-  { href: "/map", label: "Europa-kaart", mobileLabel: "Kaart", icon: Map },
-  { href: "/driver", label: "Chauffeur", mobileLabel: "Chauffeur", icon: Truck },
-  {
-    href: "/shipments",
-    label: "Ritten",
-    mobileLabel: "Ritten",
-    icon: ClipboardList,
-  },
-  {
-    href: "/documents",
-    label: "Documenten",
-    mobileLabel: "Docs",
-    icon: FileText,
-  },
-  {
-    href: "/profile",
-    label: "Profiel",
-    mobileLabel: "Profiel",
-    icon: UserCircle2,
-  },
+const PRIMARY_NAV = [
+  { href: "/map", label: "Chauffeurs", icon: MapPin },
+  { href: "/shipments", label: "Ritten", icon: ClipboardList },
+  { href: "/documents", label: "Documenten", icon: FileText },
+  { href: "/driver", label: "Chauffeur-app", icon: Truck },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const { theme, toggleTheme } = useTheme();
+
   const isAuthRoute = pathname?.startsWith("/login");
-  const isFullscreenMap = pathname === "/map";
+  const isEdgeToEdge = pathname === "/map";
+
+  const handleSignOut = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    router.push("/login");
+  };
 
   if (isAuthRoute) {
-    return <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC]">{children}</div>;
+    return (
+      <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+        {children}
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-[#0B1220] text-[#F8FAFC] flex flex-col">
-      {/* Top Desktop & Mobile Header */}
-      <header className="sticky top-0 z-40 h-16 border-b border-[#263554] bg-[#0B1220]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-[1600px] items-center justify-between px-4 lg:px-6">
-          <div className="flex items-center gap-6">
+    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col md:flex-row">
+      {/* Desktop Fixed Left Sidebar (220px) */}
+      <aside className="hidden md:flex md:w-[220px] md:shrink-0 md:flex-col md:justify-between border-r border-[var(--border-subtle)] bg-[var(--bg-canvas)] sticky top-0 h-screen">
+        <div>
+          {/* Logo Header */}
+          <div className="flex h-14 items-center border-b border-[var(--border-subtle)] px-4">
             <Link
-              href="/"
-              className="flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316] rounded-[10px]"
-              aria-label="EuroDeck home"
+              href="/map"
+              className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-[8px]"
+              aria-label="EuroDeck startpagina"
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/brand/eurodeck-logo.svg"
-                alt="EuroDeck"
-                className="h-9 w-auto"
-              />
+              <EuroDeckLogo />
             </Link>
+          </div>
 
-            <nav
-              className="hidden md:flex items-center gap-1"
-              aria-label="Hoofdnavigatie"
-            >
-              {NAV_ITEMS.slice(0, 4).map((item) => {
-                const Icon = item.icon;
-                const active =
-                  pathname === item.href ||
-                  (item.href !== "/" && pathname?.startsWith(item.href + "/"));
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className={`flex items-center gap-2 rounded-[10px] px-3.5 py-2 text-sm font-medium transition-colors ${
+          {/* 4 Main Navigation Links */}
+          <nav className="p-2.5 space-y-0.5" aria-label="Hoofdnavigatie">
+            {PRIMARY_NAV.map((item) => {
+              const Icon = item.icon;
+              const active =
+                pathname === item.href ||
+                (item.href !== "/" && pathname?.startsWith(item.href + "/"));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex h-9 items-center gap-2.5 rounded-[8px] px-3 text-[13px] font-medium transition-colors ${
+                    active
+                      ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                      : "text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
                       active
-                        ? "bg-[#1A2742] text-[#F8FAFC] border border-[#263554]"
-                        : "text-[#94A3B8] hover:bg-[#111B2E] hover:text-[#F8FAFC]"
+                        ? "text-[var(--accent-primary)]"
+                        : "text-[var(--text-secondary)]"
                     }`}
-                  >
-                    <Icon
-                      className={`h-4 w-4 ${
-                        active ? "text-[#F97316]" : "text-[#94A3B8]"
-                      }`}
-                    />
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          </div>
+                    strokeWidth={1.75}
+                  />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/shipments/new"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-[10px] bg-[#F97316] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#EA580C]"
-            >
-              <Plus className="h-4 w-4" />
-              Rit aanbieden
-            </Link>
+        {/* Bottom Utility Section: Profile, Theme Toggle, Sign Out */}
+        <div className="border-t border-[var(--border-subtle)] p-2.5 space-y-1">
+          <Link
+            href="/profile"
+            className={`flex h-9 items-center gap-2.5 rounded-[8px] px-3 text-[13px] font-medium transition-colors ${
+              pathname === "/profile"
+                ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                : "text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+            }`}
+          >
+            <User className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>Profiel</span>
+          </Link>
 
-            <Link
-              href="/profile"
-              className={`hidden md:inline-flex items-center gap-2 rounded-[10px] border px-3 py-2 text-sm font-medium transition-colors ${
-                pathname === "/profile"
-                  ? "border-[#F97316] bg-[#1A2742] text-[#F8FAFC]"
-                  : "border-[#263554] bg-[#111B2E] text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#1A2742]"
-              }`}
-            >
-              <UserCircle2 className="h-4 w-4" />
-              <span>Profiel</span>
-            </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="flex h-9 w-full items-center justify-between rounded-[8px] px-3 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+            aria-label="Wissel tussen donker en licht thema"
+          >
+            <span className="inline-flex items-center gap-2.5">
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              ) : (
+                <Moon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+              )}
+              <span>{theme === "dark" ? "Licht thema" : "Donker thema"}</span>
+            </span>
+            <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] text-[var(--text-secondary)]">
+              {theme === "dark" ? "Donker" : "Licht"}
+            </span>
+          </button>
 
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 rounded-[10px] border border-[#263554] bg-[#111B2E] px-3 py-2 text-sm font-medium text-[#F8FAFC] transition-colors hover:bg-[#1A2742]"
-            >
-              <LogIn className="h-4 w-4 text-[#F97316]" />
-              <span className="hidden sm:inline">Inloggen</span>
-            </Link>
-          </div>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="flex h-9 w-full items-center gap-2.5 rounded-[8px] px-3 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+          >
+            <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+            <span>Uitloggen</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Mobile Compact Top Header */}
+      <header className="sticky top-0 z-40 flex h-13 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 md:hidden">
+        <Link href="/map" aria-label="EuroDeck">
+          <EuroDeckLogo />
+        </Link>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label="Wissel tussen donker en licht thema"
+            className="flex h-9 w-9 items-center justify-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" strokeWidth={1.75} />
+            ) : (
+              <Moon className="h-4 w-4" strokeWidth={1.75} />
+            )}
+          </button>
+          <Link
+            href="/profile"
+            aria-label="Profiel"
+            className={`flex h-9 w-9 items-center justify-center rounded-[8px] border ${
+              pathname === "/profile"
+                ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+            }`}
+          >
+            <User className="h-4 w-4" strokeWidth={1.75} />
+          </Link>
         </div>
       </header>
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <main
-        className={`flex-1 ${
-          isFullscreenMap
-            ? "pb-16 md:pb-0"
-            : "pb-24 md:pb-8"
+        className={`flex-1 min-w-0 ${
+          isEdgeToEdge ? "pb-16 md:pb-0" : "pb-20 md:pb-0"
         }`}
       >
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation Bar (min 48px touch targets) */}
+      {/* Mobile Bottom Navigation (4 main routes, >= 48px touch targets) */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-40 border-t border-[#263554] bg-[#0B1220]/95 backdrop-blur-md md:hidden"
+        className="fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] md:hidden"
         aria-label="Mobiele navigatie"
       >
-        <div className="grid grid-cols-5 px-1 py-1.5">
-          {NAV_ITEMS.map((item) => {
+        <div className="grid grid-cols-4 px-1.5 py-1">
+          {PRIMARY_NAV.map((item) => {
             const Icon = item.icon;
             const active =
               pathname === item.href ||
@@ -152,14 +195,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[10px] text-[11px] font-medium transition-colors ${
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium transition-colors ${
                   active
-                    ? "bg-[#1A2742] text-[#F97316]"
-                    : "text-[#94A3B8] hover:text-[#F8FAFC]"
+                    ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                    : "text-[var(--text-secondary)]"
                 }`}
               >
-                <Icon className="h-5 w-5" />
-                <span>{item.mobileLabel}</span>
+                <Icon className="h-4 w-4" strokeWidth={1.75} />
+                <span className="truncate">{item.label}</span>
               </Link>
             );
           })}

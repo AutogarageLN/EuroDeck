@@ -1,76 +1,62 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  Clock,
-  Download,
-  ExternalLink,
-  FileCheck2,
-  FileText,
-  Mail,
-  Search,
-  Sparkles,
-} from "lucide-react";
-import { DEMO_DOCUMENTS } from "@/components/lib/demo-data";
+import { useSearchParams } from "next/navigation";
+import { Download, Mail, Printer, Search } from "lucide-react";
+import { DocumentA4Preview } from "@/components/documents/DocumentA4Preview";
+import { DEMO_DOCUMENTS, DEMO_SHIPMENTS } from "@/components/lib/demo-data";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/components/lib/supabase-browser";
-import type { DocType, TransportDocumentRow } from "@/components/lib/types";
+import type {
+  DocLang,
+  DocType,
+  ShipmentRow,
+  TransportDocumentRow,
+} from "@/components/lib/types";
 import { EmailDocumentModal } from "@/components/shipments/EmailDocumentModal";
-import { CMR_DISCLAIMER_NL } from "@/lib/validation";
 
 type StatusFilter = "all" | "signed" | "draft";
 
 function isDocumentSigned(doc: TransportDocumentRow): boolean {
-  if (doc.doc_type === "authorization") {
-    return Boolean(doc.pdf_storage_path);
-  }
+  if (doc.doc_type === "authorization") return Boolean(doc.pdf_storage_path);
   return Boolean(
     doc.dropoff_consignee_signature_path ||
       (doc.pickup_sender_signature_path && doc.pickup_carrier_signature_path)
   );
 }
 
-function getPayloadMeta(doc: TransportDocumentRow): {
-  reference?: string;
-  vehicle?: string;
-  plate?: string;
-} {
-  if (!doc.payload_json || typeof doc.payload_json !== "object" || Array.isArray(doc.payload_json)) {
-    return {};
-  }
-  const obj = doc.payload_json as Record<string, unknown>;
-  return {
-    reference:
-      typeof obj.reference_code === "string" ? obj.reference_code : undefined,
-    vehicle: typeof obj.vehicle === "string" ? obj.vehicle : undefined,
-    plate: typeof obj.plate === "string" ? obj.plate : undefined,
-  };
-}
-
-function formatUtcDateShort(iso: string): string {
-  // Deterministic UTC format (YYYY-MM-DD HH:mm) prevents SSR/client hydration mismatch
+function formatUtcShort(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getUTCDate()}-${pad(d.getUTCMonth() + 1)}-${d.getUTCFullYear()} ${pad(
-    d.getUTCHours()
-  )}:${pad(d.getUTCMinutes())}`;
+  return `${pad(d.getUTCDate())}-${pad(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`;
 }
 
-export default function DocumentsPage() {
+function DocumentsPageContent() {
+  const searchParams = useSearchParams();
+  const initialDocParam = searchParams.get("doc");
   const supabaseReady = isSupabaseConfigured();
+
   const [documents, setDocuments] =
     useState<TransportDocumentRow[]>(DEMO_DOCUMENTS);
+  const [shipmentsById, setShipmentsById] = useState<
+    Record<string, ShipmentRow>
+  >(() =>
+    Object.fromEntries(DEMO_SHIPMENTS.map((s) => [s.id, s]))
+  );
   const [isDemoMode, setIsDemoMode] = useState(!supabaseReady);
   const [loading, setLoading] = useState(supabaseReady);
 
   const [typeFilter, setTypeFilter] = useState<DocType | "all">("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialDocParam ?? DEMO_DOCUMENTS[0]?.id ?? null
+  );
+  const [previewLang, setPreviewLang] = useState<DocLang>("nl");
   const [emailModalDoc, setEmailModalDoc] =
     useState<TransportDocumentRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -97,18 +83,29 @@ export default function DocumentsPage() {
           return;
         }
 
-        const { data, error } = await supabase
-          .from("transport_documents")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(150);
+        const [docsRes, shipsRes] = await Promise.all([
+          supabase
+            .from("transport_documents")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(150),
+          supabase.from("shipments").select("*").limit(150),
+        ]);
 
         if (!cancelled) {
-          if (!error && Array.isArray(data)) {
-            setDocuments(data);
+          if (!docsRes.error && Array.isArray(docsRes.data)) {
+            setDocuments(docsRes.data);
             setIsDemoMode(false);
+            if (docsRes.data.length > 0 && !initialDocParam) {
+              setSelectedId(docsRes.data[0].id);
+            }
           } else {
             setIsDemoMode(true);
+          }
+          if (!shipsRes.error && Array.isArray(shipsRes.data)) {
+            setShipmentsById(
+              Object.fromEntries(shipsRes.data.map((s) => [s.id, s]))
+            );
           }
           setLoading(false);
         }
@@ -123,7 +120,7 @@ export default function DocumentsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [initialDocParam]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -133,263 +130,267 @@ export default function DocumentsPage() {
       if (statusFilter === "signed" && !signed) return false;
       if (statusFilter === "draft" && signed) return false;
       if (q) {
-        const meta = getPayloadMeta(doc);
+        const ship = shipmentsById[doc.shipment_id];
         const hay = `${doc.doc_number} ${doc.doc_type} ${doc.language} ${
-          meta.reference ?? ""
-        } ${meta.vehicle ?? ""} ${meta.plate ?? ""} ${
-          doc.auth_driver_full_name ?? ""
-        } ${doc.auth_truck_plate ?? ""}`.toLowerCase();
+          ship?.reference_code ?? ""
+        } ${ship?.make ?? ""} ${ship?.model ?? ""} ${
+          ship?.license_plate ?? ""
+        } ${doc.auth_driver_full_name ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [documents, typeFilter, statusFilter, query]);
+  }, [documents, typeFilter, statusFilter, query, shipmentsById]);
+
+  const selectedDoc = useMemo(() => {
+    const found = filtered.find((d) => d.id === selectedId);
+    return found ?? filtered[0] ?? null;
+  }, [filtered, selectedId]);
+
+  useEffect(() => {
+    if (selectedDoc) {
+      setPreviewLang(selectedDoc.language);
+    }
+  }, [selectedDoc]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 lg:px-6 lg:py-8 space-y-5">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F8FAFC]">
-            Transportdocumenten (Machtigingen &amp; CMR)
-          </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Archief van alle gegenereerde afhaalmachtigingen (NL/DE/EN) en
-            digitale CMR-vrachtbrieven met tijdstempel en herverzend-functie.
-          </p>
-        </div>
+    <div className="flex flex-col lg:flex-row lg:h-screen overflow-hidden bg-[var(--bg-canvas)]">
+      {/* Left Document List Column */}
+      <aside className="flex w-full lg:w-[360px] shrink-0 flex-col border-b lg:border-b-0 lg:border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+        <div className="border-b border-[var(--border-subtle)] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h1 className="text-[16px] font-semibold text-[var(--text-primary)]">
+              Documenten
+            </h1>
+            <span className="text-[12px] tabular-nums text-[var(--text-secondary)]">
+              {filtered.length} totaal
+            </span>
+          </div>
 
-        <Link
-          href="/shipments"
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-[#263554] bg-[#111B2E] px-4 text-xs font-semibold text-[#F8FAFC] hover:border-[#F97316]"
-        >
-          Naar rittenoverzicht
-        </Link>
-      </div>
-
-      {isDemoMode && (
-        <div className="flex items-center gap-2.5 rounded-[10px] border border-[#F59E0B]/40 bg-[#F59E0B]/10 px-4 py-2.5 text-xs text-[#F8FAFC]">
-          <Sparkles className="h-4 w-4 shrink-0 text-[#F59E0B]" />
-          <span>
-            <strong>Demo-archief:</strong> Log in op een gekoppeld
-            Supabase-project om je eigen gegenereerde PDF&apos;s uit{" "}
-            <code className="text-[#F97316]">transport-docs</code> op te halen.
-          </span>
-        </div>
-      )}
-
-      {notice && (
-        <div className="flex items-center gap-2 rounded-[10px] border border-[#10B981]/40 bg-[#10B981]/10 px-4 py-3 text-xs text-[#A7F3D0]">
-          <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
-          <span>{notice}</span>
-        </div>
-      )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-[14px] border border-[#263554] bg-[#111B2E] p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { key: "all", label: "Alle typen" },
-              { key: "cmr", label: "Digitale CMR" },
-              { key: "authorization", label: "Afhaalmachtiging" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setTypeFilter(tab.key)}
-              className={`min-h-[40px] rounded-[10px] border px-3.5 text-xs font-semibold transition-colors ${
-                typeFilter === tab.key
-                  ? "border-[#F97316] bg-[#F97316]/15 text-[#F97316]"
-                  : "border-[#263554] bg-[#0B1220] text-[#94A3B8] hover:text-[#F8FAFC]"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-
-          <select
-            aria-label="Filter op ondertekenstatus"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-            className="h-10 rounded-[10px] border border-[#263554] bg-[#1A2742] px-3 text-xs font-semibold text-[#F8FAFC] focus:border-[#F97316] focus:outline-none"
-          >
-            <option value="all" className="bg-[#111B2E]">
-              Alle statussen
-            </option>
-            <option value="signed" className="bg-[#111B2E]">
-              Ondertekend / Definitief
-            </option>
-            <option value="draft" className="bg-[#111B2E]">
-              Concept
-            </option>
-          </select>
-        </div>
-
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Zoek docnummer, kenteken, ref..."
-            className="h-10 w-full rounded-[10px] border border-[#263554] bg-[#1A2742] pl-9 pr-3 text-xs text-[#F8FAFC] placeholder:text-[#94A3B8]/60 focus:border-[#F97316] focus:outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Document List */}
-      {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((i) => (
-            <div
-              key={i}
-              className="h-24 animate-pulse rounded-[14px] border border-[#263554] bg-[#111B2E]"
+          {/* Search */}
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-secondary)]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Zoek nummer, referentie, auto..."
+              className="h-9 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] pl-8 pr-3 text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
             />
-          ))}
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="rounded-[14px] border border-[#263554] bg-[#111B2E] p-10 text-center">
-          <FileText className="mx-auto h-10 w-10 text-[#94A3B8]" />
-          <h2 className="mt-3 text-base font-semibold text-[#F8FAFC]">
-            Geen documenten gevonden
-          </h2>
-          <p className="mt-1 text-xs text-[#94A3B8]">
-            Pas je filters aan of genereer een afhaalmachtiging of CMR vanuit
-            een actieve ritpagina.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filtered.map((doc) => {
-            const isCmr = doc.doc_type === "cmr";
-            const signed = isDocumentSigned(doc);
-            const meta = getPayloadMeta(doc);
+          </div>
 
-            return (
-              <article
-                key={doc.id}
-                className="flex flex-col justify-between gap-4 rounded-[14px] border border-[#263554] bg-[#111B2E] p-5 sm:flex-row sm:items-center"
-              >
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] ${
-                      isCmr
-                        ? "bg-[#F97316]/15 text-[#F97316]"
-                        : "bg-[#1A2742] text-[#10B981]"
-                    }`}
-                  >
-                    {isCmr ? (
-                      <FileText className="h-5 w-5" />
-                    ) : (
-                      <FileCheck2 className="h-5 w-5" />
-                    )}
-                  </div>
+          {/* Type & Status Filters */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { key: "all", label: "Alle" },
+                  { key: "cmr", label: "CMR" },
+                  { key: "authorization", label: "Machtiging" },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setTypeFilter(tab.key)}
+                  className={`h-8 rounded-[8px] border px-2.5 text-[11px] font-medium ${
+                    typeFilter === tab.key
+                      ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                      : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
 
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold tabular-nums text-[#F8FAFC]">
-                        {doc.doc_number}
-                      </span>
-                      <span className="rounded bg-[#1A2742] px-2 py-0.5 text-[10px] font-bold uppercase text-[#94A3B8]">
-                        {isCmr ? "CMR" : "Machtiging"} · {doc.language}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                          signed
-                            ? "bg-[#10B981]/15 text-[#10B981]"
-                            : "bg-[#F59E0B]/15 text-[#F59E0B]"
+            <select
+              aria-label="Filter op status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+              className="h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 text-[11px] font-medium text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+            >
+              <option value="all">Alle status</option>
+              <option value="signed">Ondertekend</option>
+              <option value="draft">Concept</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Scrollable List */}
+        <div className="flex-1 overflow-y-auto max-h-[340px] lg:max-h-none">
+          {loading ? (
+            <div className="divide-y divide-[var(--border-subtle)]">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="p-4 space-y-2">
+                  <div className="h-4 w-32 animate-pulse rounded bg-[var(--bg-elevated)]" />
+                  <div className="h-3 w-48 animate-pulse rounded bg-[var(--bg-elevated)]" />
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                Geen documenten gevonden
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                Maak een CMR of afhaalmachtiging aan vanuit een ritdossier.
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--border-subtle)]">
+              {filtered.map((doc) => {
+                const active = selectedDoc?.id === doc.id;
+                const signed = isDocumentSigned(doc);
+                const ship = shipmentsById[doc.shipment_id];
+
+                return (
+                  <li key={doc.id}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(doc.id)}
+                      className={`w-full px-4 py-3 text-left transition-colors ${
+                        active
+                          ? "bg-[var(--bg-elevated)] border-l-2 border-l-[var(--accent-primary)]"
+                          : "hover:bg-[var(--bg-elevated)]/60 border-l-2 border-l-transparent"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                          {doc.doc_number}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--text-secondary)]">
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              signed
+                                ? "bg-[var(--status-available)]"
+                                : "bg-[var(--status-warning)]"
+                            }`}
+                          />
+                          {signed ? "Ondertekend" : "Concept"}
+                        </span>
+                      </div>
+
+                      <div className="mt-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
+                        <span className="truncate">
+                          {doc.doc_type === "cmr" ? "CMR" : "Afhaalmachtiging"}{" "}
+                          ({doc.language.toUpperCase()})
+                          {ship ? ` · ${ship.make} ${ship.model}` : ""}
+                        </span>
+                        <span className="shrink-0 tabular-nums text-[11px]">
+                          {formatUtcShort(doc.created_at)}
+                        </span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </aside>
+
+      {/* Right Live Print-Ready White A4 Preview Pane */}
+      <section className="flex flex-1 min-w-0 flex-col overflow-hidden bg-[var(--bg-canvas)]">
+        {selectedDoc ? (
+          <>
+            {/* Preview Toolbar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                  {selectedDoc.doc_number}
+                </span>
+                <Link
+                  href={`/shipments/${encodeURIComponent(
+                    selectedDoc.shipment_id
+                  )}`}
+                  className="text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2"
+                >
+                  Naar ritdossier
+                </Link>
+
+                {selectedDoc.doc_type === "authorization" && (
+                  <div className="ml-2 flex items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                    {(["nl", "de", "en"] as DocLang[]).map((lang) => (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => setPreviewLang(lang)}
+                        className={`h-7 rounded-[6px] px-2 text-[11px] font-semibold uppercase ${
+                          previewLang === lang
+                            ? "bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                            : "text-[var(--text-secondary)]"
                         }`}
                       >
-                        {signed ? "Ondertekend" : "Concept"}
-                      </span>
-                    </div>
-
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#94A3B8]">
-                      {meta.vehicle && (
-                        <span className="font-medium text-[#CBD5E1]">
-                          {meta.vehicle}
-                        </span>
-                      )}
-                      {meta.plate && (
-                        <span className="tabular-nums">{meta.plate}</span>
-                      )}
-                      {meta.reference && (
-                        <span className="tabular-nums">
-                          Ref: {meta.reference}
-                        </span>
-                      )}
-                      <span className="inline-flex items-center gap-1 tabular-nums">
-                        <Clock className="h-3 w-3" />
-                        {formatUtcDateShort(doc.created_at)}
-                      </span>
-                    </div>
-
-                    {doc.reservations_box18 && (
-                      <p className="mt-1.5 text-xs text-[#F59E0B]">
-                        Vak 18: {doc.reservations_box18}
-                      </p>
-                    )}
-
-                    {doc.emailed_to.length > 0 && (
-                      <p className="mt-1 text-[11px] text-[#94A3B8]">
-                        Verzonden naar: {doc.emailed_to.join(", ")}
-                      </p>
-                    )}
+                        {lang}
+                      </button>
+                    ))}
                   </div>
-                </div>
+                )}
+              </div>
 
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Link
-                    href={`/shipments/${encodeURIComponent(doc.shipment_id)}`}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[#263554] bg-[#0B1220] px-3 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC]"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Rit
-                  </Link>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print A4
+                </button>
 
-                  <a
-                    href={
-                      isDemoMode
-                        ? "#demo-download"
-                        : `/api/documents/${doc.id}/download`
+                <a
+                  href={
+                    isDemoMode
+                      ? "#demo-pdf"
+                      : `/api/documents/${selectedDoc.id}/download`
+                  }
+                  onClick={(e) => {
+                    if (isDemoMode) {
+                      e.preventDefault();
+                      setNotice(
+                        `PDF-download loopt live via GET /api/documents/${selectedDoc.id}/download.`
+                      );
                     }
-                    onClick={(e) => {
-                      if (isDemoMode) {
-                        e.preventDefault();
-                        setNotice(
-                          `Demo: download van ${doc.doc_number} verloopt live via GET /api/documents/${doc.id}/download (302 signed URL, 300s geldig).`
-                        );
-                      }
-                    }}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-[#263554] bg-[#1A2742] px-3.5 text-xs font-semibold text-[#F8FAFC] hover:border-[#F97316]"
-                  >
-                    <Download className="h-4 w-4 text-[#F97316]" />
-                    Download PDF
-                  </a>
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download PDF
+                </a>
 
-                  <button
-                    type="button"
-                    onClick={() => setEmailModalDoc(doc)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] bg-[#F97316] px-3.5 text-xs font-semibold text-white hover:bg-[#EA580C]"
-                  >
-                    <Mail className="h-4 w-4" />
-                    Herverzend
-                  </button>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
+                <button
+                  type="button"
+                  onClick={() => setEmailModalDoc(selectedDoc)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Mailen
+                </button>
+              </div>
+            </div>
 
-      {/* Fixed Digital CMR MVP Disclaimer */}
-      <footer className="rounded-[14px] border border-[#263554] bg-[#111B2E]/70 p-4 text-xs leading-relaxed text-[#94A3B8]">
-        <strong className="text-[#F8FAFC]">Juridische disclaimer (MVP):</strong>{" "}
-        {CMR_DISCLAIMER_NL}
-      </footer>
+            {notice && (
+              <div className="mx-4 mt-3 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-[12px] text-[var(--text-secondary)]">
+                {notice}
+              </div>
+            )}
+
+            {/* Scrollable A4 Paper Stage */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+              <DocumentA4Preview
+                document={selectedDoc}
+                shipment={shipmentsById[selectedDoc.shipment_id] ?? null}
+                previewLang={previewLang}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-8 text-[13px] text-[var(--text-secondary)]">
+            Selecteer een document voor de A4-preview.
+          </div>
+        )}
+      </section>
 
       {emailModalDoc && (
         <EmailDocumentModal
@@ -399,7 +400,7 @@ export default function DocumentsPage() {
           docNumber={emailModalDoc.doc_number}
           docTypeLabel={
             emailModalDoc.doc_type === "cmr"
-              ? "Digitale CMR"
+              ? "CMR-vrachtbrief"
               : "Afhaalmachtiging"
           }
           defaultRecipients={emailModalDoc.emailed_to}
@@ -418,13 +419,25 @@ export default function DocumentsPage() {
               )
             );
             setNotice(
-              `Document ${emailModalDoc.doc_number} opnieuw gemaild naar ${recipients.join(
-                ", "
-              )}.`
+              `${emailModalDoc.doc_number} gemaild naar ${recipients.join(", ")}.`
             );
           }}
         />
       )}
     </div>
+  );
+}
+
+export default function DocumentsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 text-[13px] text-[var(--text-secondary)]">
+          Documenten laden...
+        </div>
+      }
+    >
+      <DocumentsPageContent />
+    </Suspense>
   );
 }
