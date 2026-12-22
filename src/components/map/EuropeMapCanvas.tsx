@@ -110,7 +110,7 @@ export function EuropeMapCanvas({
         worldCopyJump: true,
       });
 
-      leaflet.control.zoom({ position: "bottomright" }).addTo(map);
+      leaflet.control.zoom({ position: "bottomleft" }).addTo(map);
 
       const initialTheme =
         document.documentElement.dataset.theme === "light" ? "light" : "dark";

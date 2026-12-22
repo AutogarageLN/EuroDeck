@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 4 compleet op `main`** (RDW afmetingen, compounds/locaties, aviso-mail + QR-verificatie — backend + frontend)
-- **Laatste update door:** Antigravity (Frontend Lead — Fase 4 UI)
-- **Actieve branches:** `main` (Fase 1–4 compleet)
+- **Fase:** **Fase 4 compleet & live E2E getest op `main`** (Autobedrijf + Transporteur volledige keten geslaagd) → **Fase 5 Pilot-klaar**
+- **Laatste update door:** Antigravity (Frontend Lead — E2E test + PWA/polish + handoff naar Claude Code)
+- **Actieve branches:** `main` (Fase 1–4 + E2E fixes + PWA/CSV/demo-toggle)
 
 ---
 
@@ -62,8 +62,40 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 
 ---
 
+### Fase 5: Pilot-klaar & Vervolgtaken (uit E2E praktijktest 21–22 dec)
+
+#### Afgerond door Antigravity (Frontend — `main`)
+- [x] **Volledige E2E-praktijktest** als Handelaar (`LN Cars B.V.`) én Transporteur (`LN Transport B.V.`) doorlopen op live Supabase: `/login` → `/driver` live pin → `/map` scroll/zoom → `/shipments/new` (RDW) → bod `€280` → accepteren (`Gematched`) → Aviso-check → Afhaalmachtiging + QR `/verify/[token]` (NL/DE/EN) → 6 ophaalfoto's + CMR Vak 18 + 2 laadhandtekeningen (`Geladen`) → 6 afleverfoto's + ontvangerhandtekening (`Afgeleverd`) → `/documents` A4-preview + `Machtiging intrekken` → ingetrokken QR-status.
+- [x] **E2E UX-fixes:** vloeiend slepen/zoomen zonder snap-back op `/map`, zoomknoppen naar linksonder (geen overlap met `DriverSlideOver`), Mapbox-dropdown sluit direct bij keuze, geen demo-flash meer op `/documents` / `/shipments` / `/profile`, `PostgrestError`-afhandeling + amber verificatiemelding op `/shipments/[id]`, `Annuleren` verborgen voor niet-eigenaren, `/driver` → `Open ritten` laadt echte open ritten, los-handtekening synct automatisch naar `consignee` bij status `Geladen`, en EuroDeck draait op poort **`3040`** (poorten `3000` en `3030` vrij voor LN Trading apps).
+- [x] **Mobiele PWA-ondersteuning:** `src/app/manifest.ts`, PNG app-iconen (`public/brand/icon-192.png`, `icon-512.png`, `apple-touch-icon.png`), Apple Web App metadata in `layout.tsx` en een inklapbare *"EuroDeck op beginscherm zetten"*-balk (`PwaInstallBanner.tsx`) op `/driver`.
+- [x] **Kaart demo-toggle:** schakelaar *"Alleen echte transporteurs tonen"* (`localStorage: eurodeck-hide-demos`) in de filterbalk op `/map`.
+- [x] **NL kentekenformattering + CMR Vak 12 + CSV-export:** `format-plate.ts` (RDW sidecodes 1–14, bijv. `T001BB` → `T-001-BB`), A4-preview Vak 12 valt terug op `L × B × H mm` van de rit, en knop **"Exporteer CSV"** (UTF-8 BOM `;`-gescheiden voor NL Excel) op `/shipments`.
+
+#### Vervolgtaken voor Claude Code (Backend Lead)
+1. **Admin-verificatie API voor transporteurs (Hoge prioriteit voor pilot):**
+   - Nu moet `profiles.is_verified = true` handmatig in de Supabase SQL Editor gezet worden.
+   - Bouw `GET /api/admin/transporters` en `POST /api/admin/transporters/[id]/verify` (`{ verified: boolean }`), beveiligd op server-side admin-check (bijv. env `ADMIN_EMAILS` of kolom `profiles.is_admin`) met `SUPABASE_SERVICE_ROLE_KEY`. Zodra het contract in `HANDOFF.md` staat, bouwt Antigravity er een 1-klik beheerscherm op `/admin` bovenop.
+2. **E-mailnotificaties via Resend bij rit-events (Hoge prioriteit):**
+   - Stuur nette NL-notificatiemail (non-blocking / graceful no-op als `RESEND_API_KEY` ontbreekt) bij: (a) nieuw bod op een rit (naar dealer), (b) bod geaccepteerd of vaste rit gematched (naar tegenpartij), (c) voertuig geladen/afgeleverd (naar dealer).
+3. **Compound-catalogus (`public.locations`) controleren & uitbreiden:**
+   - Tijdens de live E2E-test gaf `GET /api/locations?limit=10` (ook met `q=Bremerhaven` en `q=Weeze`) `HTTP 200 {"locations":[]}` terug. Controleer waarom `search_locations` 0 rijen gaf op de live DB (seed nog leeg of filter/RLS) en breid `supabase/seed/locations.sql` uit met extra openbare NL/DE/BE compounds/veilingen (met `source_url`).
+4. **CMR-PDF Vak 12 afmetingen (`src/lib/pdf/cmr.ts` & `POST /api/documents/cmr`):**
+   - Neem `length_mm`, `width_mm`, `height_mm` van `shipments` mee in `payload_json` Vak 12 en druk deze af in de gegenereerde CMR-PDF (nu stond Vak 12 op `—`).
+5. **`handle_new_user()` trigger uitbreiden (`supabase/migrations/0007_...`):**
+   - Kopieer ook `kvk_number` en `city` uit `NEW.raw_user_meta_data` (frontend stuurt ze sinds `6b01d57` al mee bij `signUp`) zodat ze niet verloren gaan wanneer Supabase *Confirm email* aan staat.
+6. **Kleine QR/PDF-polish:**
+   - `verification_url` in `POST /api/documents/authorization`: val bij afwezige/lokale `NEXT_PUBLIC_APP_URL` desgewenst terug op `request.nextUrl.origin`, zodat QR-links lokaal niet naar `:3000` wijzen als de app op `:3040` draait.
+   - Optioneel `auth_id_note` teruggeven op `GET /api/verify/[token]` en NL-kentekens met streepjes formatteren op de gegenereerde PDF's.
+
+---
+
 ## Besluiten & Verzoeken Log
 *(Nieuwste bovenaan)*
+
+- **[Claude Code — lokaal draaien, 21-12]** (niet gecommit op `main`):
+  - **Aparte buildmap voor dev:** `next.config.ts` zet `distDir` op `.next-dev` voor `next dev` en houdt `.next` voor `next build`/`next start`. Oorzaak van `Cannot find module './181.js'` / witte schermen was een `next build` (voor `next start -p 3030`) in dezelfde map terwijl `next dev` op 3000 draaide. `.next-dev/` staat in `.gitignore`; Next voegde `.next-dev/types` toe aan `tsconfig.json`.
+  - **Kaarttegels:** CARTO basemaps geven zonder API-sleutel alleen "API KEY REQUIRED"-tegels. `EuropeMapCanvas.tsx` gebruikt nu Mapbox `dark-v11`/`light-v11` raster-tegels als `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` gezet is (fallback CARTO).
+  - **✓ Opgelost (door Claude Code op verzoek van Léon) — chauffeurslijst knipperde bij klik op kaart:** klik → `fitBounds`/`panTo` → `moveend` → nieuwe bounds → `fetchDrivers` → `setLoading(true)` verving de lijst door skeletons. In `src/app/map/page.tsx`: skeletons alleen bij de eerste load (`hasLoadedRef`), `onBoundsChange` gedebounced (300 ms, `handleBoundsChange`), Realtime-kanaal subscribet nu één keer via `fetchDriversRef`. Antigravity hoeft hier niets meer aan te doen.
 
 - **[Antigravity — Fase 4 UI afgerond]** (`main`):
   - **`/shipments/new` + `AddressAutocomplete.tsx`:** RDW-autofill uitgebreid met `width_mm`, `height_mm`, `mass_ready_kg`/`kerb_weight_kg`, `color` (+ weergave voertuigsoort/inrichting/brandstof). Ophaaladres zoekt eerst in `GET /api/locations?q=` met badges `"Compound"` / `"Eigen"`, toont openingstijden, aanmeldtermijn (`aviso_hours`), `pickup_code_hint` en `planning_url`, vult `pickup_location_id` & `pickup_contact_email`, voegt `pickup_reference` (vrijgavecode) toe, en biedt *"Bewaar als eigen locatie"* (`POST /api/locations`).

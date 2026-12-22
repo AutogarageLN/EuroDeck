@@ -1,5 +1,6 @@
 "use client";
 
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import type {
   DocLang,
   ShipmentRow,
@@ -122,9 +123,12 @@ export function DocumentA4Preview({
     : typeof meta.vehicle === "string"
     ? meta.vehicle
     : "Motorvoertuig";
-  const plate =
+  const rawPlate =
     shipment?.license_plate ??
-    (typeof meta.plate === "string" ? meta.plate : "—");
+    (typeof meta.plate === "string" ? meta.plate : "");
+  const plate = rawPlate
+    ? formatLicensePlate(rawPlate, shipment?.vehicle_country)
+    : "—";
   const vin = shipment?.vin ?? "—";
   const refCode =
     shipment?.reference_code ??
@@ -225,7 +229,9 @@ export function DocumentA4Preview({
                 {copy.truckLabel}
               </div>
               <div className="font-semibold tabular-nums">
-                {doc.auth_truck_plate || "—"}
+                {doc.auth_truck_plate
+                  ? formatLicensePlate(doc.auth_truck_plate)
+                  : "—"}
               </div>
             </div>
           </div>
@@ -253,8 +259,22 @@ export function DocumentA4Preview({
   }
 
   // CMR 24-Box Print-Ready A4 Sheet
-  const b = (no: number, fallback: string) =>
-    getPayloadBoxText(doc, no) ?? fallback;
+  const b = (no: number, fallback: string) => {
+    const val = getPayloadBoxText(doc, no);
+    if (!val || val === "—" || val === "-") return fallback;
+    return val;
+  };
+
+  const shipmentDimensions =
+    shipment && (shipment.length_mm || shipment.width_mm || shipment.height_mm)
+      ? `${[
+          shipment.length_mm ? `L ${shipment.length_mm}` : null,
+          shipment.width_mm ? `B ${shipment.width_mm}` : null,
+          shipment.height_mm ? `H ${shipment.height_mm}` : null,
+        ]
+          .filter(Boolean)
+          .join(" × ")} mm`
+      : "—";
 
   return (
     <div className="eurodeck-a4-print mx-auto w-full max-w-[780px] rounded-[8px] border border-[#D4D4D8] bg-[var(--pdf-paper)] p-5 sm:p-7 text-[#18181B]">
@@ -413,7 +433,7 @@ export function DocumentA4Preview({
               12. Afmeting
             </div>
             <div className="mt-1 tabular-nums">
-              {b(12, shipment?.length_mm ? `${shipment.length_mm} mm` : "—")}
+              {b(12, shipmentDimensions)}
             </div>
           </div>
         </div>

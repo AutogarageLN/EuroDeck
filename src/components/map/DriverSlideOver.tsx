@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, X } from "lucide-react";
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import {
   TRAILER_TYPE_LABELS,
   type LiveDriver,
@@ -169,7 +170,9 @@ export function DriverSlideOver({ driver, onClose }: DriverSlideOverProps) {
                 Kenteken oprijwagen
               </span>
               <span className="font-semibold tabular-nums text-[var(--text-primary)]">
-                {driver.truck_plate || "Niet opgegeven"}
+                {driver.truck_plate
+                  ? formatLicensePlate(driver.truck_plate)
+                  : "Niet opgegeven"}
               </span>
             </div>
             <div className="flex items-center justify-between px-3.5 py-2.5">

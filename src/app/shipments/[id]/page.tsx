@@ -18,6 +18,7 @@ import {
   DEMO_PHOTOS,
   DEMO_SHIPMENTS,
 } from "@/components/lib/demo-data";
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -896,7 +897,11 @@ export default function ShipmentDetailPage() {
               </span>
               {shipment.license_plate && (
                 <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 font-semibold tabular-nums text-[var(--text-primary)]">
-                  {shipment.vehicle_country} · {shipment.license_plate}
+                  {shipment.vehicle_country} ·{" "}
+                  {formatLicensePlate(
+                    shipment.license_plate,
+                    shipment.vehicle_country
+                  )}
                 </span>
               )}
               {shipment.rdw_verified && (

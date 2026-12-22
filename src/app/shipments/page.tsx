@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Plus, Search } from "lucide-react";
+import { ArrowRight, Download, Plus, Search } from "lucide-react";
 import { DEMO_SHIPMENTS } from "@/components/lib/demo-data";
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -117,6 +118,61 @@ export default function ShipmentsPage() {
     });
   }, [shipments, statusFilter, search]);
 
+  const handleExportCsv = () => {
+    if (filtered.length === 0) return;
+    const escapeCell = (val: string | number | null | undefined) => {
+      const s = val == null ? "" : String(val);
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+    const header = [
+      "Referentie",
+      "Datum",
+      "Status",
+      "Merk",
+      "Model",
+      "Kenteken",
+      "VIN",
+      "Gewicht (kg)",
+      "Ophaalplaats",
+      "Ophaalland",
+      "Losplaats",
+      "Losland",
+      "Prijsmodus",
+      "Bedrag (EUR)",
+    ];
+    const rows = filtered.map((s) => {
+      const price = s.agreed_price_eur ?? s.target_price_eur ?? "";
+      return [
+        s.reference_code,
+        s.created_at.slice(0, 10),
+        SHIPMENT_STATUS_LABELS[s.status],
+        s.make,
+        s.model,
+        s.license_plate
+          ? formatLicensePlate(s.license_plate, s.vehicle_country)
+          : "",
+        s.vin ?? "",
+        s.weight_kg ?? "",
+        s.pickup_city,
+        s.pickup_country,
+        s.dropoff_city,
+        s.dropoff_country,
+        s.pricing_mode === "fixed" ? "Vast" : "Bieden",
+        price,
+      ]
+        .map(escapeCell)
+        .join(";");
+    });
+    const csv = "\uFEFF" + [header.map(escapeCell).join(";"), ...rows].join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `eurodeck-ritten-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8 space-y-5">
       {/* Header */}
@@ -130,13 +186,25 @@ export default function ShipmentsPage() {
           </p>
         </div>
 
-        <Link
-          href="/shipments/new"
-          className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
-        >
-          <Plus className="h-4 w-4" />
-          Nieuwe rit
-        </Link>
+        <div className="flex items-center gap-2">
+          {filtered.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex h-10 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-elevated)]"
+            >
+              <Download className="h-4 w-4 text-[var(--text-secondary)]" />
+              Exporteer CSV
+            </button>
+          )}
+          <Link
+            href="/shipments/new"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+          >
+            <Plus className="h-4 w-4" />
+            Nieuwe rit
+          </Link>
+        </div>
       </div>
 
       {/* Filter Tabs + Search */}
@@ -228,7 +296,10 @@ export default function ShipmentsPage() {
                         </div>
                         <div className="text-[11px] tabular-nums text-[var(--text-secondary)]">
                           {s.license_plate
-                            ? `${s.vehicle_country} · ${s.license_plate}`
+                            ? `${s.vehicle_country} · ${formatLicensePlate(
+                                s.license_plate,
+                                s.vehicle_country
+                              )}`
                             : s.vin || s.vehicle_country}
                           {s.weight_kg ? ` · ${s.weight_kg} kg` : ""}
                         </div>

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { CheckCircle2, Moon, ShieldAlert, Sun, XCircle } from "lucide-react";
 import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import type {
   AuthorizationVerification,
@@ -377,7 +378,9 @@ export default function VerifyAuthorizationPage() {
                     {t.fields.truckPlate}
                   </span>
                   <span className="font-semibold tabular-nums text-[var(--text-primary)]">
-                    {data.truck_plate || "—"}
+                    {data.truck_plate
+                      ? formatLicensePlate(data.truck_plate)
+                      : "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
@@ -395,7 +398,9 @@ export default function VerifyAuthorizationPage() {
                     {t.fields.vehiclePlate}
                   </span>
                   <span className="font-semibold tabular-nums text-[var(--text-primary)]">
-                    {data.vehicle_plate || "—"}
+                    {data.vehicle_plate
+                      ? formatLicensePlate(data.vehicle_plate)
+                      : "—"}
                   </span>
                 </div>
                 {data.vehicle_vin_last6 && (

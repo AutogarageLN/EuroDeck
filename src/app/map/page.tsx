@@ -43,6 +43,7 @@ export default function MapPage() {
   const [minSpots, setMinSpots] = useState<number>(1);
   const [minWeightKg, setMinWeightKg] = useState<number>(0);
   const [requireWinch, setRequireWinch] = useState<boolean>(false);
+  const [hideDemos, setHideDemos] = useState<boolean>(false);
   const [regionQuery, setRegionQuery] = useState<string>("");
   const [bounds, setBounds] = useState<MapBounds>({
     minLat: 34.0,
@@ -53,7 +54,26 @@ export default function MapPage() {
 
   useEffect(() => {
     setClientNowMs(Date.now());
+    try {
+      if (window.localStorage.getItem("eurodeck-hide-demos") === "1") {
+        setHideDemos(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, []);
+
+  const toggleHideDemos = () => {
+    setHideDemos((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("eurodeck-hide-demos", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   // Debounce map movements: a click on a driver pans/fits the map, which fires
   // `moveend`. Only refetch once the map has come to rest.
@@ -140,9 +160,15 @@ export default function MapPage() {
     };
   }, []);
 
+  const hasDemoDrivers = useMemo(
+    () => drivers.some((d) => d.is_demo),
+    [drivers]
+  );
+
   const filteredDrivers = useMemo(() => {
     const q = regionQuery.trim().toLowerCase();
     return drivers.filter((d) => {
+      if (hideDemos && d.is_demo) return false;
       if (
         clientNowMs !== null &&
         new Date(d.expires_at).getTime() <= clientNowMs
@@ -160,18 +186,33 @@ export default function MapPage() {
       }
       return true;
     });
-  }, [drivers, clientNowMs, minSpots, minWeightKg, requireWinch, regionQuery]);
+  }, [
+    drivers,
+    hideDemos,
+    clientNowMs,
+    minSpots,
+    minWeightKg,
+    requireWinch,
+    regionQuery,
+  ]);
 
   const hasFilters =
     minSpots > 1 ||
     minWeightKg > 0 ||
     requireWinch ||
+    hideDemos ||
     regionQuery.trim() !== "";
 
   const resetFilters = () => {
     setMinSpots(1);
     setMinWeightKg(0);
     setRequireWinch(false);
+    setHideDemos(false);
+    try {
+      window.localStorage.setItem("eurodeck-hide-demos", "0");
+    } catch {
+      // ignore
+    }
     setRegionQuery("");
   };
 
@@ -295,6 +336,31 @@ export default function MapPage() {
               Met lier
             </button>
           </div>
+
+          {hasDemoDrivers && (
+            <div className="flex items-center justify-between pt-0.5 text-[11px]">
+              <span className="text-[var(--text-secondary)]">
+                Alleen echte transporteurs tonen
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hideDemos}
+                onClick={toggleHideDemos}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                  hideDemos
+                    ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]"
+                    : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                    hideDemos ? "translate-x-4" : "translate-x-0.5"
+                  }`}
+                />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Driver List */}

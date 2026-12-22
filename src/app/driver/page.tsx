@@ -19,6 +19,7 @@ import {
   type RouteShipment,
   type TrailerType,
 } from "@/components/lib/types";
+import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
 import { expiresAtFromHours, toEwktPoint } from "@/lib/validation";
 
 type DriverTab = "availability" | "open_shipments";
@@ -348,11 +349,16 @@ export default function DriverPage() {
         text: `Rit ${shipment.reference_code} gematcht.`,
       });
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "";
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+          ? String((err as { message?: unknown }).message ?? "")
+          : "";
       setFeedback({
         type: "error",
-        text: /verified/i.test(msg)
-          ? "Account nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen direct accepteren."
+        text: /verified|policy/i.test(msg)
+          ? "Uw transporteursaccount is nog niet geverifieerd. Alleen geverifieerde transporteurs kunnen direct accepteren."
           : msg || "Kon rit niet accepteren.",
       });
     }
@@ -376,6 +382,9 @@ export default function DriverPage() {
           Kaart
         </Link>
       </div>
+
+      {/* PWA Add-to-Home-Screen hint (Android prompt / iOS Safari tip) */}
+      <PwaInstallBanner />
 
       {/* Tabs (>=48px) */}
       <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">

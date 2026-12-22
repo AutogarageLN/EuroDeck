@@ -14,16 +14,30 @@ export const metadata: Metadata = {
   title: "EuroDeck — Europees Autotransport & Digitale CMR",
   description:
     "B2B autotransportplatform voor planners, autohandelaren en chauffeurs met live beschikbaarheidskaart, afhaalmachtigingen en digitale CMR-registratie.",
+  applicationName: "EuroDeck",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "EuroDeck",
+  },
   icons: {
-    icon: "/brand/eurodeck-icon.svg",
+    icon: [
+      { url: "/brand/eurodeck-icon.svg", type: "image/svg+xml" },
+      { url: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
     shortcut: "/brand/eurodeck-icon.svg",
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0F0F11",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0F0F11" },
+    { media: "(prefers-color-scheme: light)", color: "#F7F7F8" },
+  ],
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('eurodeck-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}})();`;
