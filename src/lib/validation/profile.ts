@@ -6,6 +6,9 @@ export const signUpMetadataSchema = z.object({
   role: userRoleSchema,
   company_name: requiredText(200),
   contact_name: requiredText(200),
+  /** 0007: ook door de trigger overgenomen. */
+  kvk_number: optionalText(20).nullable(),
+  city: optionalText(120).nullable(),
 });
 export type SignUpMetadata = z.infer<typeof signUpMetadataSchema>;
 

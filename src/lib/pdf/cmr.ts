@@ -6,6 +6,7 @@
  * (die worden later vastgelegd); `renderCmrPdf()` combineert payload + handtekening-kolommen
  * + foto's bij elke (her)generatie.
  */
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import type { PDFDocument, PDFImage, PDFPage } from "pdf-lib";
 import type { DocLang, PhotoPhase, PhotoSlot, ProfileRow, ShipmentRow } from "@/types/database";
 import { REQUIRED_PHOTO_SLOTS } from "@/types/database";
@@ -43,6 +44,10 @@ export type CmrPayload = {
     vin: string | null;
     make: string;
     model: string;
+    /** Afmetingen (mm) zoals in vak 12; ontbreken bij CMR's van vóór Fase 5. */
+    length_mm?: number | null;
+    width_mm?: number | null;
+    height_mm?: number | null;
   };
   /** Exact 24 vakken, oplopend genummerd 1..24. */
   boxes: CmrBox[];
@@ -78,6 +83,13 @@ function addressBlock(company: string | null, address: string, postal: string | 
   return joinLines([company, address, [postal, city].filter(Boolean).join(" "), country]);
 }
 
+/** Vak 12: "L 4250 × B 1790 × H 1480 mm"; onbekende maten worden weggelaten. */
+function dimensionsText(s: ShipmentRow, lang: DocLang): string {
+  const [l, w, h] = { nl: ["L", "B", "H"], de: ["L", "B", "H"], en: ["L", "W", "H"] }[lang];
+  const parts = [s.length_mm && `${l} ${s.length_mm}`, s.width_mm && `${w} ${s.width_mm}`, s.height_mm && `${h} ${s.height_mm}`].filter(Boolean);
+  return parts.length ? `${parts.join(" × ")} mm` : "";
+}
+
 export function buildCmrPayload(input: CmrPayloadInput): CmrPayload {
   const { shipment: s, language: lang } = input;
   const t = DICT[lang];
@@ -85,7 +97,7 @@ export function buildCmrPayload(input: CmrPayloadInput): CmrPayload {
   const nowIso = input.now.toISOString();
 
   const consignee = addressBlock(s.dropoff_company, s.dropoff_address, s.dropoff_postal_code, s.dropoff_city, s.dropoff_country);
-  const marks = joinLines([s.license_plate ? `${t.plate}: ${s.license_plate} (${s.vehicle_country})` : null, s.vin ? `VIN: ${s.vin}` : null]);
+  const marks = joinLines([s.license_plate ? `${t.plate}: ${formatLicensePlate(s.license_plate, s.vehicle_country)} (${s.vehicle_country})` : null, s.vin ? `VIN: ${s.vin}` : null]);
   const senderInstructions = joinLines([s.sender_instructions, !s.is_running || s.requires_winch ? t.winchRequired : null]);
   const docsAttached = joinLines([
     t.photoAudit,
@@ -93,7 +105,7 @@ export function buildCmrPayload(input: CmrPayloadInput): CmrPayload {
   ]);
   const carrier = joinLines([
     partyBlock(input.transporter, t.vat),
-    input.truckPlate ? `${t.truckPlate}: ${input.truckPlate}` : null,
+    input.truckPlate ? `${t.truckPlate}: ${formatLicensePlate(input.truckPlate, input.transporter?.country_code ?? "XX")}` : null,
   ]);
 
   const values: Record<number, string> = {
@@ -111,7 +123,7 @@ export function buildCmrPayload(input: CmrPayloadInput): CmrPayload {
     9: joinLines([`${t.passengerCar}: ${s.make} ${s.model}`, s.color]),
     10: t.none,
     11: s.weight_kg != null ? String(s.weight_kg) : t.none,
-    12: t.none,
+    12: dimensionsText(s, lang) || t.none,
     13: senderInstructions || t.none,
     14: t.franco,
     15: t.none,
@@ -139,6 +151,9 @@ export function buildCmrPayload(input: CmrPayloadInput): CmrPayload {
       vin: s.vin,
       make: s.make,
       model: s.model,
+      length_mm: s.length_mm,
+      width_mm: s.width_mm ?? null,
+      height_mm: s.height_mm ?? null,
     },
     boxes: CMR_BOX_NUMBERS.map((no) => ({ no, label: labels[no], text: values[no] })),
     disclaimer: DISCLAIMERS[lang],

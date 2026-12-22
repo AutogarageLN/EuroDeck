@@ -1,6 +1,6 @@
 /**
  * EuroDeck — database types, handmatig synchroon gehouden met
- * supabase/migrations/0001_init.sql t/m 0006_aviso_qr.sql.
+ * supabase/migrations/0001_init.sql t/m 0007_signup_fields_notifications.sql.
  *
  * Vorm volgt `supabase gen types typescript`, zodat je dit bestand later 1-op-1
  * kunt vervangen door gegenereerde types zonder de clients aan te passen.
@@ -246,6 +246,19 @@ export type ShipmentAvisoRow = {
   created_at: string;
 };
 
+/** Rij uit GET /api/admin/transporters. */
+export type AdminTransporter = Pick<
+  ProfileRow,
+  "id" | "company_name" | "contact_name" | "email" | "phone" | "kvk_number" | "vat_number" | "city" | "country_code" | "is_verified" | "created_at"
+>;
+
+/** 0007: verstuurde rit-notificaties (alleen service role), voorkomt dubbele mails. */
+export type ShipmentNotificationRow = {
+  event_key: string;
+  shipment_id: string;
+  created_at: string;
+};
+
 /** 0005: compound / veiling / terminal of eigen opgeslagen locatie. */
 export type LocationRow = {
   id: string;
@@ -394,6 +407,8 @@ export type AuthorizationVerification = {
   pickup_city: string | null;
   pickup_country: string | null;
   verified_count: number | null;
+  /** 0007: korte ID-notitie zoals op de PDF; ontbreekt zolang 0007 niet gedraaid is. */
+  auth_id_note?: string | null;
 };
 
 /** 0005: rij uit `search_locations`. */
@@ -436,6 +451,7 @@ export type Database = {
       transport_documents: Table<TransportDocumentRow, TransportDocumentInsert>;
       locations: Table<LocationRow, LocationInsert>;
       shipment_avisos: Table<ShipmentAvisoRow, ShipmentAvisoInsert>;
+      shipment_notifications: Table<ShipmentNotificationRow, InsertOf<ShipmentNotificationRow, "event_key" | "shipment_id">>;
     };
     Views: { [_ in never]: never };
     Functions: {

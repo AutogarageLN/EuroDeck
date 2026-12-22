@@ -4,7 +4,7 @@ import type { Database } from "@/types/database";
 import { getSupabaseAnonKey, getSupabaseUrl } from "./env";
 
 /** Pagina's die een sessie vereisen. Alles daarbuiten (/, /login, /brand/*, ...) is publiek. */
-export const PROTECTED_PAGE_PREFIXES = ["/map", "/driver", "/shipments", "/documents", "/profile"] as const;
+export const PROTECTED_PAGE_PREFIXES = ["/map", "/driver", "/shipments", "/documents", "/profile", "/admin"] as const;
 
 /** Route waar Supabase Auth (magic link / PKCE) de `?code=` inwisselt voor een sessie. */
 export const AUTH_CALLBACK_PATH = "/api/auth/callback";

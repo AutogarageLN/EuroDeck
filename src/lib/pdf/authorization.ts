@@ -3,6 +3,7 @@
  * een korte ID-notitie (bijv. "ID ter plaatse gecontroleerd" of laatste 4 tekens).
  * Nooit BSN, volledige documentnummers of ID-afbeeldingen (CLAUDE.md regel 4).
  */
+import { formatLicensePlate } from "@/components/lib/format-plate";
 import type { DocLang, ProfileRow, ShipmentRow } from "@/types/database";
 import { A4, COLORS, MARGIN, createDoc, drawFooters, drawImageFit, drawLines, drawText, embedImage, joinLines, wrapText } from "./layout";
 import { AUTH_DISCLAIMERS, DICT, formatDateTime } from "./i18n";
@@ -146,12 +147,12 @@ export async function renderAuthorizationPdf(payload: AuthorizationPayload, prin
   section(t.carrier, [
     [t.carrier, payload.carrier.company_name],
     [t.driverName, payload.driver.full_name],
-    [t.truckPlate, payload.driver.truck_plate],
+    [t.truckPlate, formatLicensePlate(payload.driver.truck_plate, payload.carrier.country_code ?? "XX")],
     [t.idCheck, payload.driver.id_note ?? t.idCheckDefault],
   ]);
   section(t.vehicle, [
     [t.makeModel, `${payload.vehicle.make} ${payload.vehicle.model}`],
-    [t.plate, payload.vehicle.license_plate],
+    [t.plate, formatLicensePlate(payload.vehicle.license_plate, payload.vehicle.vehicle_country)],
     [t.vin, payload.vehicle.vin],
     [t.color, payload.vehicle.color],
     [t.vehicleCountry, payload.vehicle.vehicle_country],

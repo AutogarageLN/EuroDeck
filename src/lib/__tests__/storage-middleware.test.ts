@@ -27,7 +27,7 @@ describe("storage paden (ARCHITECTURE.md §5)", () => {
 
 describe("middleware", () => {
   it("beschermt app-pagina's, laat /, /login en /brand vrij", () => {
-    for (const p of ["/map", "/driver", "/shipments/new", "/documents", "/profile"]) expect(isProtectedPage(p), p).toBe(true);
+    for (const p of ["/map", "/driver", "/shipments/new", "/documents", "/profile", "/admin"]) expect(isProtectedPage(p), p).toBe(true);
     for (const p of ["/", "/login", "/brand/eurodeck-logo.svg", "/api/rdw", "/mapping"]) expect(isProtectedPage(p), p).toBe(false);
   });
 });

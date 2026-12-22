@@ -9,3 +9,5 @@ export * from "./rdw";
 export * from "./http";
 export * from "./location";
 export * from "./aviso";
+export * from "./admin";
+export * from "./notification";

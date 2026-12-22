@@ -81,7 +81,13 @@ describe("verificatie", () => {
     expect(authorizationVerifyUrl("abc")).toBe("https://app.eurodeck.example/verify/abc");
     delete process.env.NEXT_PUBLIC_APP_URL;
     expect(getAppUrl("https://preview.vercel.app")).toBe("https://preview.vercel.app");
-    process.env.NEXT_PUBLIC_APP_URL = old;
+    process.env.NEXT_PUBLIC_APP_URL = "http://localhost:3000";
+    expect(getAppUrl("http://localhost:3040")).toBe("http://localhost:3040");
+    expect(getAppUrl()).toBe("http://localhost:3000");
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.eurodeck.example";
+    expect(getAppUrl("http://localhost:3040")).toBe("https://app.eurodeck.example");
+    if (old === undefined) delete process.env.NEXT_PUBLIC_APP_URL;
+    else process.env.NEXT_PUBLIC_APP_URL = old;
   });
 });
 

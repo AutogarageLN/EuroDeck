@@ -133,15 +133,31 @@ describe("buildCmrPayload", () => {
     expect(box(3)).toContain("München");
     expect(box(4)).toContain("Eindhoven");
     expect(box(5)).toContain("AUTH-20261221-AAAAAAAA");
-    expect(box(6)).toContain("V123AB");
+    expect(box(6)).toContain("V-123-AB");
     expect(box(6)).toContain("WVWZZZ1KZ6W000001");
     expect(box(8)).toMatch(/Niet-rijdend/);
     expect(box(9)).toContain("Volkswagen Golf");
     expect(box(11)).toBe("1320");
+    expect(box(12)).toBe("L 4250 mm"); // breedte/hoogte onbekend
     expect(box(13)).toContain("lier");
     expect(box(16)).toContain("WX1234A");
     expect(box(18)).toBe("Kras op achterbumper");
     expect(box(19)).toBe("—");
+  });
+
+  it("zet alle afmetingen in vak 12 en in de snapshot", () => {
+    const p = buildCmrPayload({ docNumber: "X", language: "en", now: NOW, shipment: { ...shipment, width_mm: 1790, height_mm: 1480 }, dealer, transporter });
+    expect(p.boxes[11].text).toBe("L 4250 × W 1790 × H 1480 mm");
+    expect(p.shipment).toMatchObject({ length_mm: 4250, width_mm: 1790, height_mm: 1480 });
+    const none = buildCmrPayload({ docNumber: "X", language: "nl", now: NOW, shipment: { ...shipment, length_mm: null }, dealer, transporter });
+    expect(none.boxes[11].text).toBe("—");
+  });
+
+  it("formatteert alleen NL-kentekens van de vrachtwagen", () => {
+    const text = (country: string) =>
+      buildCmrPayload({ docNumber: "X", language: "nl", now: NOW, shipment, dealer, transporter: { ...transporter, country_code: country }, truckPlate: "12ABC3" }).boxes[15].text;
+    expect(text("NL")).toContain("12-ABC-3");
+    expect(text("PL")).toContain("12ABC3");
   });
 
   it("lekt geen telefoonnummers, KvK of prijzen", () => {

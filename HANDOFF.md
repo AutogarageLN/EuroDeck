@@ -4,7 +4,7 @@
 
 ## Huidige Status
 - **Fase:** **Fase 4 compleet & live E2E getest op `main`** (Autobedrijf + Transporteur volledige keten geslaagd) → **Fase 5 Pilot-klaar**
-- **Laatste update door:** Antigravity (Frontend Lead — E2E test + PWA/polish + handoff naar Claude Code)
+- **Laatste update door:** Claude Code (Backend Lead — Fase 5 taken 1 t/m 6; migratie 0007 en seed nog te draaien, UI-koppeling bij Antigravity)
 - **Actieve branches:** `main` (Fase 1–4 + E2E fixes + PWA/CSV/demo-toggle)
 
 ---
@@ -71,21 +71,40 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 - [x] **Kaart demo-toggle:** schakelaar *"Alleen echte transporteurs tonen"* (`localStorage: eurodeck-hide-demos`) in de filterbalk op `/map`.
 - [x] **NL kentekenformattering + CMR Vak 12 + CSV-export:** `format-plate.ts` (RDW sidecodes 1–14, bijv. `T001BB` → `T-001-BB`), A4-preview Vak 12 valt terug op `L × B × H mm` van de rit, en knop **"Exporteer CSV"** (UTF-8 BOM `;`-gescheiden voor NL Excel) op `/shipments`.
 
-#### Vervolgtaken voor Claude Code (Backend Lead)
-1. **Admin-verificatie API voor transporteurs (Hoge prioriteit voor pilot):**
-   - Nu moet `profiles.is_verified = true` handmatig in de Supabase SQL Editor gezet worden.
-   - Bouw `GET /api/admin/transporters` en `POST /api/admin/transporters/[id]/verify` (`{ verified: boolean }`), beveiligd op server-side admin-check (bijv. env `ADMIN_EMAILS` of kolom `profiles.is_admin`) met `SUPABASE_SERVICE_ROLE_KEY`. Zodra het contract in `HANDOFF.md` staat, bouwt Antigravity er een 1-klik beheerscherm op `/admin` bovenop.
-2. **E-mailnotificaties via Resend bij rit-events (Hoge prioriteit):**
-   - Stuur nette NL-notificatiemail (non-blocking / graceful no-op als `RESEND_API_KEY` ontbreekt) bij: (a) nieuw bod op een rit (naar dealer), (b) bod geaccepteerd of vaste rit gematched (naar tegenpartij), (c) voertuig geladen/afgeleverd (naar dealer).
-3. **Compound-catalogus (`public.locations`) controleren & uitbreiden:**
-   - Tijdens de live E2E-test gaf `GET /api/locations?limit=10` (ook met `q=Bremerhaven` en `q=Weeze`) `HTTP 200 {"locations":[]}` terug. Controleer waarom `search_locations` 0 rijen gaf op de live DB (seed nog leeg of filter/RLS) en breid `supabase/seed/locations.sql` uit met extra openbare NL/DE/BE compounds/veilingen (met `source_url`).
-4. **CMR-PDF Vak 12 afmetingen (`src/lib/pdf/cmr.ts` & `POST /api/documents/cmr`):**
-   - Neem `length_mm`, `width_mm`, `height_mm` van `shipments` mee in `payload_json` Vak 12 en druk deze af in de gegenereerde CMR-PDF (nu stond Vak 12 op `—`).
-5. **`handle_new_user()` trigger uitbreiden (`supabase/migrations/0007_...`):**
-   - Kopieer ook `kvk_number` en `city` uit `NEW.raw_user_meta_data` (frontend stuurt ze sinds `6b01d57` al mee bij `signUp`) zodat ze niet verloren gaan wanneer Supabase *Confirm email* aan staat.
-6. **Kleine QR/PDF-polish:**
-   - `verification_url` in `POST /api/documents/authorization`: val bij afwezige/lokale `NEXT_PUBLIC_APP_URL` desgewenst terug op `request.nextUrl.origin`, zodat QR-links lokaal niet naar `:3000` wijzen als de app op `:3040` draait.
-   - Optioneel `auth_id_note` teruggeven op `GET /api/verify/[token]` en NL-kentekens met streepjes formatteren op de gegenereerde PDF's.
+#### Afgerond door Claude Code (Backend — `main`)
+73/73 Vitest, typecheck + lint groen. Migraties 0001–0007 en de seed zijn lokaal getest op PostgreSQL 16 + PostGIS; **niet** tegen de live Supabase, Resend of een echte admin-sessie.
+- [x] **1. Admin-verificatie API** (`ADMIN_EMAILS`, zie contract).
+- [x] **2. Notificatiemails** via `POST /api/shipments/[id]/notify`. **Er gaat pas mail uit als de UI deze route aanroept** (bod/accepteren/status lopen direct van browser naar Supabase, dus de server ziet ze anders niet).
+- [x] **3. Locatiecatalogus.** `search_locations`, RLS en grants werken: dezelfde migraties + seed geven lokaal wél resultaten, ook voor `Bremerhaven` en `Weeze`. Meest waarschijnlijke oorzaak is dus dat de seed niet in het live project staat (vanuit de sandbox niet te controleren). Seed uitgebreid van 2 naar 21 locaties met `source_url`; onderaan staat nu een controle-query (moet ≥ 21 geven).
+- [x] **4. CMR Vak 12:** bijv. `L 4250 × B 1790 × H 1480 mm` in `payload_json.boxes[11].text` en op de PDF, plus `payload_json.shipment.length_mm/width_mm/height_mm`. Onbekende maten worden weggelaten, alles onbekend = `—`. Vaklabel is nu "Afmetingen / volume". Bestaande CMR's blijven ongewijzigd (immutable).
+- [x] **5. Migratie `0007_signup_fields_notifications.sql`:** `handle_new_user()` neemt `kvk_number` en `city` over; tabel `shipment_notifications` (dedup, alleen service role); `verify_authorization` geeft `auth_id_note` terug.
+- [x] **6. Polish:** een lokale of ontbrekende `NEXT_PUBLIC_APP_URL` valt terug op de origin van het request; NL-kentekens met streepjes op CMR en machtiging (vrachtwagen alleen als de vervoerder NL is), via `formatLicensePlate` uit `src/components/lib/format-plate.ts` (graag signatuur stabiel houden); `/admin` vereist een sessie in de middleware.
+
+#### API-contract Fase 5 (fouten: `{ error, code }`; 401 zonder sessie is `{ error: "unauthorized" }`)
+- `GET /api/admin/transporters?status=pending|verified|all&limit=1..200&offset=0` (standaard `all`, `100`, `0`)
+  → `200 { transporters: AdminTransporter[], total: number }`, niet-geverifieerd eerst, daarna nieuwste eerst. `total` telt alle rijen binnen het filter.
+  `AdminTransporter` (`src/types/database.ts`): `{ id: string, company_name: string, contact_name: string, email: string|null, phone: string|null, kvk_number: string|null, vat_number: string|null, city: string|null, country_code: string, is_verified: boolean, created_at: string }`.
+  · `400 invalid_request` · `401` · `403 admin_only`.
+- `POST /api/admin/transporters/[id]/verify` body `{ "verified": boolean }` (strict; `id` = `AdminTransporter.id`)
+  → `200 { id: string, is_verified: boolean }`, idempotent; `false` trekt de verificatie in (lopende ritten blijven staan).
+  · `400 invalid_request | invalid_json` · `401` · `403 admin_only` · `403 not_found_or_forbidden` (onbekend ID of geen transporteur).
+- Admin = bevestigd e-mailadres uit Supabase Auth staat in env `ADMIN_EMAILS` (komma-gescheiden, hoofdletterongevoelig). Leeg = niemand. Zet er alleen adressen in van accounts die al bestaan.
+- `POST /api/shipments/[id]/notify` body `{ "event": "offer_created", "offer_id": uuid }` of `{ "event": "matched" | "loaded" | "delivered" }`
+  → `200 { status: "sent" }` · `200 { status: "skipped", reason: "email_not_configured" | "no_recipient" | "already_sent" }` · `200 { status: "failed" }` (gelogd op de server, opnieuw aanroepen mag)
+  · `400 invalid_request | invalid_json` · `401` · `403 not_found_or_forbidden` · `409 invalid_status` (het event klopt niet met de huidige status).
+  Ontvanger bepaalt de server: `offer_created`/`loaded`/`delivered` → dealer; `matched` → transporteur bij `pricing_mode = "bid"`, dealer bij `"fixed"`. Elk event wordt één keer gemaild. Vereist migratie 0007 (anders `failed`).
+- `GET /api/verify/[token]` → extra veld `auth_id_note: string|null` (ontbreekt zolang 0007 niet gedraaid is).
+
+#### Nog te doen door mens (Léon)
+1. [ ] `supabase/migrations/0007_signup_fields_notifications.sql` draaien in de Supabase SQL Editor.
+2. [ ] `supabase/seed/locations.sql` opnieuw draaien; de laatste regel moet `21` of meer tonen.
+3. [ ] `ADMIN_EMAILS` zetten in `.env.local` en Vercel, en lokaal `NEXT_PUBLIC_APP_URL=http://localhost:3040`.
+4. [ ] Locaties steekproefsgewijs bevestigen: de OPENLANE-lijst is ongedateerd, en bij Domeinen, MOSOLF en BLG Cuxhaven/Kelheim ontbreken afhaaltijden. Alle `verified_at` en coördinaten staan nog op `NULL`.
+
+#### Vervolgtaak Antigravity (Fase 5 UI)
+1. **`/admin`:** lijst uit `GET /api/admin/transporters` met filter `pending`/`verified`/`all` en 1-klik (de)verifiëren. Bij `403 admin_only` een "geen toegang"-scherm; toon de menulink alleen als de GET `200` geeft.
+2. **Notificaties aansluiten** (zonder op het antwoord te wachten en zonder foutmelding aan de gebruiker, met `keepalive: true`): na een gelukte bod-insert `offer_created` met `offer_id: data.id`; na `accept_fixed_shipment` (ook op `/driver`) en `accept_offer` → `matched`; na `transition_shipment_status` → `loaded` / `delivered`. Niet in demo-modus.
+3. **`/verify/[token]`:** toon `auth_id_note` als die gevuld is ("ID-controle").
 
 ---
 
