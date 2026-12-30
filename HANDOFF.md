@@ -147,6 +147,14 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 - [ ] **6. Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
 - [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 
+**Extra punten uit de controle van taak 0–1 (Claude, 30-12).** De nummering hierboven blijft gelijk. Neem deze mee op `feat/ui-fase6-deel2`:
+- [ ] **8. `/shipments/[id]`:** begin met een leeg kenteken van de oprijwagen (`authTruckPlate` staat nu op `"V-123-AB"`). Anders komt een verzonnen kenteken op een echte volmacht.
+- [ ] **9. `/driver`:** begin met een lege lijst als Supabase is ingesteld. `routeShipments` start nu met `DEMO_ROUTE_SHIPMENTS` terwijl `shipmentsAreDemo` `false` is, dus nepritten staan er even alsof ze echt zijn.
+- [ ] **10. `/documents`:** haal het iframe bij een geüploade volmacht weg en houd de knop "PDF openen". `/api/documents/[id]/download` stuurt het bestand als bijlage, dus het iframe toont niets en start een download.
+- [ ] **11. `/verify/[token]`:** toon `auth_id_note` als die gevuld is ("ID-controle"). Zie Fase 5, taak 3.
+
+**Werkwijze Antigravity:** werk op `feat/ui-fase6-deel2` en push niet direct naar `main`. Meld in dit bestand wat af is. Claude controleert de branch vóór de merge. Nieuwe opdrachten van Claude staan voortaan in dit bestand, dus haal bij de start de laatste versie op.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
