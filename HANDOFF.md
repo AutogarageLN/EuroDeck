@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0, 0a, 0b, 1, 2, 3, 4, 5, 7) afgerond** (op branch `feat/ui-fase6-deel2`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
-- **Laatste update door:** Antigravity (Frontend Lead — Fase 6 deel 2: taken 2 t/m 5 + Fase 5 UI)
-- **Actieve branches:** `main`, `feat/ui-fase6`, `feat/ui-fase6-deel2`
+- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0 t/m 5, 7 t/m 28) afgerond** (taken 19 t/m 28 op branch `feat/ui-rollen`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
+- **Laatste update door:** Antigravity (Frontend Lead — Taken 25 t/m 28: bedrijfscontrole `/aanmelden/bewijs`, niet-goedgekeurd meldingen, `/admin` op `/api/admin/companies` en `/profile` hercontrole-waarschuwing)
+- **Actieve branches:** `main`, `feat/ui-fase6-deel4`, `feat/ui-rollen`
 
 ---
 
@@ -81,13 +81,7 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 - [x] **6. Polish:** een lokale of ontbrekende `NEXT_PUBLIC_APP_URL` valt terug op de origin van het request; NL-kentekens met streepjes op CMR en machtiging (vrachtwagen alleen als de vervoerder NL is), via `formatLicensePlate` uit `src/components/lib/format-plate.ts` (graag signatuur stabiel houden); `/admin` vereist een sessie in de middleware.
 
 #### API-contract Fase 5 (fouten: `{ error, code }`; 401 zonder sessie is `{ error: "unauthorized" }`)
-- `GET /api/admin/transporters?status=pending|verified|all&limit=1..200&offset=0` (standaard `all`, `100`, `0`)
-  → `200 { transporters: AdminTransporter[], total: number }`, niet-geverifieerd eerst, daarna nieuwste eerst. `total` telt alle rijen binnen het filter.
-  `AdminTransporter` (`src/types/database.ts`): `{ id: string, company_name: string, contact_name: string, email: string|null, phone: string|null, kvk_number: string|null, vat_number: string|null, city: string|null, country_code: string, is_verified: boolean, created_at: string }`.
-  · `400 invalid_request` · `401` · `403 admin_only`.
-- `POST /api/admin/transporters/[id]/verify` body `{ "verified": boolean }` (strict; `id` = `AdminTransporter.id`)
-  → `200 { id: string, is_verified: boolean }`, idempotent; `false` trekt de verificatie in (lopende ritten blijven staan).
-  · `400 invalid_request | invalid_json` · `401` · `403 admin_only` · `403 not_found_or_forbidden` (onbekend ID of geen transporteur).
+- `/api/admin/transporters` is vervallen (30-12). Gebruik `/api/admin/companies`, zie *Bedrijfscontrole bij aanmelden*.
 - Admin = bevestigd e-mailadres uit Supabase Auth staat in env `ADMIN_EMAILS` (komma-gescheiden, hoofdletterongevoelig). Leeg = niemand. Zet er alleen adressen in van accounts die al bestaan.
 - `POST /api/shipments/[id]/notify` body `{ "event": "offer_created", "offer_id": uuid }` of `{ "event": "matched" | "loaded" | "delivered" }`
   → `200 { status: "sent" }` · `200 { status: "skipped", reason: "email_not_configured" | "no_recipient" | "already_sent" }` · `200 { status: "failed" }` (gelogd op de server, opnieuw aanroepen mag)
@@ -172,8 +166,8 @@ Taken 2 t/m 5 en 8 t/m 15 gecontroleerd en akkoord. Vervolgpunten afgerond op ni
 
 #### Controle van `feat/ui-fase6-deel3` (Claude, 30-12)
 Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vanaf `main`:
-- [ ] **19. `AddressAutocomplete`:** wie na een gekozen locatie de straat, postcode, plaats of het land met de hand wijzigt, houdt de oude coördinaten. De rit staat dan op de verkeerde plek en transporteurs vinden hem niet langs hun route. Zet bij zo'n wijziging `lat`, `lng` en `location_id` op `null`; `/shipments/new` zoekt de coördinaten bij verzenden al opnieuw op. Zelfde bij een locatie zonder eigen coördinaten: niet terugvallen op de vorige (`value.lat`).
-- [ ] **20. `src/components/lib/demo-data.ts`:** vervang de bedrijfsnaam in `DEMO_PROFILE` en `DEMO_SHIPMENTS` (2×) door `Voorbeeld Automotive B.V.` en de contactpersoon (2×) door `Sam de Vries`; `D-LN-330` wordt `D-ED-330`. Deze gegevens zitten ook in de JavaScript van de online site. Besluit Léon (30-12): eigen handelsbedrijven en persoonsnamen komen nergens in EuroDeck voor. Gebruik ze dus ook niet in schermen, voorbeelden, commits of dit bestand. Het bedrijf achter EuroDeck is LN Capital B.V.; het domein wordt `eurodeck.nl`.
+- [x] **19. `AddressAutocomplete`:** handmatige wijziging van straat, postcode, plaats of land wist nu direct `lat`, `lng`, `location_id` en eventuele gekoppelde cataloguslocatie (`selectedLoc`), zodat `/shipments/new` bij verzenden de juiste coördinaten opnieuw opzoekt. Ook `applyCatalogLocation` valt niet langer terug op `value.lat`/`value.lng` wanneer een locatie geen eigen coördinaten heeft, en `applyMapboxFeature`/`applyCityPreset` koppelen een eventueel eerder gekozen cataloguslocatie los (`location_id: null`). *(Afgerond op `feat/ui-fase6-deel4`, meegenomen in `feat/ui-rollen`.)*
+- [x] **20. `src/components/lib/demo-data.ts`:** bedrijfsnaam in `DEMO_PROFILE` en `DEMO_SHIPMENTS` vervangen door `Voorbeeld Automotive B.V.`, contactpersoon (2×) door `Sam de Vries` en `D-LN-330` (in `DEMO_SHIPMENTS` en `DEMO_DOCUMENTS`) door `D-ED-330`. *(Besluit Léon 30-12: eigen handelsbedrijven en persoonsnamen komen nergens voor; het bedrijf achter EuroDeck is LN Capital B.V. en het domein wordt `eurodeck.nl`.)*
 
 #### Autobedrijven en transporteurs gescheiden (Claude, 30-12)
 Besluiten Léon: aparte aanmeldroute per rol, geen opties van de andere rol, en een geverifieerde transporteur ziet autobedrijven met open ritten **met bedrijfsnaam** op de kaart. Autobedrijven zien elkaar nooit.
@@ -184,18 +178,14 @@ Backend is klaar (SQL lokaal getest op PostgreSQL 16 + PostGIS, niet op de live 
 - **Middleware:** `/driver` is alleen voor transporteurs, `/shipments/new` alleen voor autobedrijven. De andere rol gaat naar de eigen startpagina.
 - **`@/lib/validation`:** `signupSchema` en `signupMetadata(input)` (voor `options.data` van `signUp`). KvK/btw is verplicht (zie taak 25 voor de uitbreiding).
 
-Taken Antigravity (na 19 en 20, op een nieuwe branch vanaf `main`):
-- [ ] **21. Aanmeldpagina's `/aanmelden/autobedrijf` en `/aanmelden/transporteur`** (publiek, standalone in `AppShell.tsx`). Eigen titel en uitleg per rol; de route bepaalt de rol, dus geen rolkeuze in het formulier. Valideer met `signupSchema`, stuur `signupMetadata(...)` mee, na afloop naar `ROLE_HOME[role]`. Transporteur: meld dat het account eerst gecontroleerd wordt. Zet onderaan een link naar de andere route.
-- [ ] **22. `/login` alleen nog inloggen:** tab `Registreren` en de rolkeuze weg, in plaats daarvan twee links: `"Aanmelden als autobedrijf"` en `"Aanmelden als transporteur"`. Zet bij de e-maillink `shouldCreateUser: false` in `signInWithOtp`: nu maakt een onbekend adres stil een nieuw account aan, altijd als autobedrijf, en de rol is daarna niet te wijzigen. Toon in dat geval dezelfde neutrale tekst als bij een bekend adres.
-- [ ] **23. Menu en knoppen per rol** (`profiles.role`; toon niets rolgebonden zolang de rol laadt). Autobedrijf: `Transporteurs` (`/map`), `Ritten`, `Documenten`. Transporteur: `Kaart` (`/map`), `Ritten`, `Documenten`, `Chauffeur-app`. `Nieuwe rit` (2× op `/shipments`) en `Rit aanbieden` (`DriverSlideOver.tsx`) alleen voor autobedrijven. Gebruik overal `ROLE_LABELS` (`Handelaar` wordt `Autobedrijf`).
-- [ ] **24. `/map` per rol.**
-  - Autobedrijf: transporteurs, zoals nu. Roep `get_open_dealers` niet aan.
-  - Transporteur: standaard autobedrijven uit `get_open_dealers()` (andere pin dan een transporteur, met `open_count`), lijst links met bedrijfsnaam, plaats en aantal. Bij `company_name === null` toon `"Autobedrijf"`. Klik toont de ritten (`get_open_shipments()`, gefilterd op `shipment_ids`) met link naar `/shipments/[id]`. Vermeld `"Locatie bij benadering"`. Pins kunnen op exact hetzelfde punt liggen: spreid of groepeer ze. Er is geen realtime op ritten: opnieuw ophalen bij focus van het venster.
-  - Transporteur: schakelaar `"Andere transporteurs tonen"`, standaard uit (`get_live_drivers`).
-  - Niet geverifieerd: `"Uw account wordt gecontroleerd. Daarna ziet u autobedrijven met open ritten."` Bestaat de RPC nog niet: gewone foutmelding, geen demodata.
+Taken Antigravity (afgerond op `feat/ui-rollen`, inclusief taak 19 uit `feat/ui-fase6-deel4`):
+- [x] **21. Aanmeldpagina's `/aanmelden/autobedrijf` en `/aanmelden/transporteur`** (`src/app/aanmelden/autobedrijf/page.tsx`, `src/app/aanmelden/transporteur/page.tsx`, gedeelde `RoleSignupForm.tsx`, standalone in `AppShell.tsx`): eigen titel/uitleg zonder rolkeuze, gevalideerd met `signupSchema`, stuurt `signupMetadata(...)` mee en gaat na afloop naar `ROLE_HOME[role]`. Transporteur toont verificatiemelding; onderaan link naar de andere route. Ruime sectie-indeling (`max-w-[480px]`) zodat een apart KvK-/btw-veld en bedrijfsbewijs-upload direct passen.
+- [x] **22. `/login` alleen nog inloggen:** tab `Registreren` en rolkeuze verwijderd; twee links `"Aanmelden als autobedrijf"` en `"Aanmelden als transporteur"` (`SIGNUP_PATHS`). E-maillink (`signInWithOtp`) gebruikt `shouldCreateUser: false` en toont bij zowel bekende als onbekende adressen dezelfde neutrale melding.
+- [x] **23. Menu en knoppen per rol** (`profiles.role`; niets rolgebonden getoond zolang de rol laadt): `AppShell.tsx` toont voor autobedrijven `Transporteurs` (`/map`), `Ritten`, `Documenten` en voor transporteurs `Kaart` (`/map`), `Ritten`, `Documenten`, `Chauffeur-app`. `Nieuwe rit` (2× op `/shipments`) en `Rit aanbieden` (`DriverSlideOver.tsx`, default `showOfferButton = false`) alleen voor autobedrijven. Overal `ROLE_LABELS` gebruikt (`Autobedrijf` / `Transporteur`).
+- [x] **24. `/map` per rol:** autobedrijf laadt alleen transporteurs (`get_live_drivers`, roept `get_open_dealers` nooit aan). Geverifieerde transporteur laadt standaard `get_open_dealers()` + `get_open_shipments()` met eigen vierkante pin (`open_count`, pixel-spreiding bij samenvallende 0,1°-punten), linkerlijst met bedrijfsnaam (of `"Autobedrijf"` bij `null`), plaats, aantal en `"Locatie bij benadering"`, `DealerSlideOver.tsx` met open ritten + links naar `/shipments/[id]`, verversing bij vensterfocus en schakelaar `"Andere transporteurs tonen"` (standaard uit). Niet-geverifieerde transporteur ziet `"Uw account wordt gecontroleerd. Daarna ziet u autobedrijven met open ritten."`; RPC-fout toont gewone foutmelding zonder demodata.
 
 #### Bedrijfscontrole bij aanmelden (Claude, 30-12)
-Besluit Léon: autobedrijven én transporteurs leveren bij het aanmelden bedrijfsgegevens en een bewijs aan. Pas na goedkeuring in Beheer werkt het account volledig. Lokaal getest op PostgreSQL 16 + PostGIS; `0011` staat **niet** live.
+Besluit Léon: autobedrijven én transporteurs leveren bij het aanmelden bedrijfsgegevens en een bewijs aan. Pas na goedkeuring in Beheer werkt het account volledig. Lokaal getest op PostgreSQL 16 + PostGIS; `0011` staat live (30-12).
 
 - **Migratie `0011_company_verification.sql`:** zonder `is_verified` ziet niemand transporteurs, autobedrijven of open ritten van anderen, plaatst een autobedrijf geen rit en zet een transporteur zich niet op de kaart. Bestaande autobedrijven worden één keer goedgekeurd. Wie daarna bedrijfsnaam, land, KvK- of btw-nummer wijzigt, moet opnieuw goedgekeurd worden (een leeg nummer invullen mag wel).
 - **`signupSchema` gewijzigd:** `kvk_number`, `vat_number` en `country_code` zijn nu voor **beide** rollen verplicht. `signupMetadata()` stuurt ze mee.
@@ -206,11 +196,20 @@ Besluit Léon: autobedrijven én transporteurs leveren bij het aanmelden bedrijf
 - **`POST /api/admin/companies/[id]/verify`** body `{ verified: true, document_id }`, `{ verified: true, without_document: true }` of `{ verified: false, reason, document_id? }` → `{ id, is_verified }` · `409 document_changed`.
 - **Opruimen:** dagelijkse route (`vercel.json`) verwijdert het bestand 28 dagen na de beslissing; uitkomst en datum blijven. Een nooit beoordeeld bewijs verdwijnt na 88 dagen en de status wordt dan weer `required`. Werkt alleen met `CRON_SECRET` in Vercel.
 
-Taken Antigravity (na 20 t/m 24):
-- [ ] **25. Stap 2 van het aanmelden: `/aanmelden/bewijs`** (alleen met sessie, anders naar `/login?next=/aanmelden/bewijs`). Uploaden kan pas na het bevestigen van het e-mailadres; laat `emailRedirectTo` op de aanmeldpagina's daarom via de callback hierheen wijzen (`next=/aanmelden/bewijs`) en stuur er ook heen als er direct een sessie is. Kies een bestand (KvK-uittreksel of buitenlands equivalent) en een verplicht vinkje `"Dit bestand bevat geen kopie van een identiteitsbewijs of BSN"`. Toon de status uit `GET /api/company/verification`, bij `rejected` de reden, en bij `missing_fields` eerst die velden (link naar `/profile`).
-- [ ] **26. Niet goedgekeurd = duidelijke melding, voor beide rollen.** Bij `is_verified === false` op `/map`, `/shipments`, `/shipments/new` en `/driver`: `"Uw account wordt gecontroleerd"` of, bij `required`/`rejected`, een knop naar `/aanmelden/bewijs`. `Nieuwe rit` en `Beschikbaar op kaart` uitschakelen; de database weigert ze ook.
-- [ ] **27. `/admin` voor beide rollen.** Over op `GET /api/admin/companies`: filter op rol en status, KvK, btw, land, knop `"Bewijs bekijken"` (nieuw tabblad), `"Goedkeuren"` (met het `document_id` uit de lijst) en `"Afwijzen"` of `"Intrekken"` met verplichte reden. Zonder document: aparte bevestiging en `without_document: true`. Bij `409 document_changed` de lijst verversen. Toon bij een transporteur: `"Controleer of dit echt een transportbedrijf is: na goedkeuring ziet dit account waar autobedrijven auto's laten ophalen."` De oude `/api/admin/transporters`-routes blijven werken tot dit af is; meld het hier, dan haal ik ze weg.
-- [ ] **28. `/profile`:** waarschuw vóór opslaan als een goedgekeurd bedrijf naam, land, KvK of btw wijzigt: `"Na deze wijziging controleren we uw bedrijf opnieuw. Tot die tijd kunt u geen ritten plaatsen of bekijken."`
+Taken Antigravity (afgerond op `feat/ui-rollen`):
+- [x] **25. Stap 2 van het aanmelden: `/aanmelden/bewijs`** (`src/app/aanmelden/bewijs/page.tsx`, standalone in `AppShell.tsx`): vereist een sessie (anders redirect naar `/login?next=/aanmelden/bewijs`). `RoleSignupForm.tsx` uitgebreid met verplichte `kvk_number`, `vat_number` en `country_code` (beide rollen) en stuurt via `emailRedirectTo` (`/api/auth/callback?next=/aanmelden/bewijs`) én directe sessie naar `/aanmelden/bewijs`. Toont status uit `GET /api/company/verification` (`approved`, `pending`, `rejected` met reden, `required`, plus `missing_fields` met link naar `/profile`), bestandskiezer (PDF/JPG/PNG ≤ 4 MB) en verplicht vinkje `"Dit bestand bevat geen kopie van een identiteitsbewijs of BSN"`.
+- [x] **26. Niet goedgekeurd = duidelijke melding, voor beide rollen:** gedeelde `VerificationBanner.tsx` (haalt `GET /api/company/verification` op; toont `"Uw account wordt gecontroleerd"` of knop naar `/aanmelden/bewijs` bij `required`/`rejected`) toegepast op `/map`, `/shipments`, `/shipments/new` en `/driver`. `Nieuwe rit` (2× op `/shipments` + submit op `/shipments/new`) en `Beschikbaar op kaart` + `Bijwerken op kaart` (`/driver`) zijn uitgeschakeld zolang `is_verified !== true`.
+- [x] **27. `/admin` voor beide rollen:** volledig over op `GET /api/admin/companies`, `GET /api/admin/companies/[id]/document` en `POST /api/admin/companies/[id]/verify` (ook de menulink-check in `AppShell.tsx` gebruikt nu `/api/admin/companies?limit=1` — **de oude `/api/admin/transporters`-routes worden nergens meer door de UI aangeroepen en mogen weg**). Filter op rol & status, KvK/btw/land, `"Bewijs bekijken"` in nieuw tabblad, `"Goedkeuren"` met `document_id` of aparte bevestiging met `without_document: true`, `"Afwijzen"` / `"Intrekken"` met verplichte reden, automatische lijstverversing bij `409 document_changed`, en de waarschuwing bij transporteurs.
+- [x] **28. `/profile`:** controleert vóór opslaan of een goedgekeurd bedrijf bedrijfsnaam, land, ingevuld KvK- of btw-nummer wijzigt (conform `protect_profile_fields` in `0011`), toont de waarschuwing `"Na deze wijziging controleren we uw bedrijf opnieuw. Tot die tijd kunt u geen ritten plaatsen of bekijken."` en vraagt expliciete bevestiging vóór het opslaan.
+
+#### Controle van `feat/ui-rollen` (Claude, 30-12)
+Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lokale Supabase (Auth, PostgREST, Storage, migraties 0001 t/m 0011): aanmelden, e-mail bevestigen, bewijs uploaden en vervangen, afwijzen, goedkeuren, intrekken, kaart en menu per rol. Hersteld:
+- **Inloggen kwam terug op `/login`:** het logo linkt naar `/map`, Next haalt die pagina vooraf op en bewaart de omleiding naar `/login`. Gebruik na in- en uitloggen `window.location.assign(...)`, geen `router.push`. Alleen zichtbaar in een productiebuild.
+- **Reden bij intrekken:** werd niet bewaard; het bedrijf ziet hem nu net als bij afwijzen.
+- `/aanmelden/bewijs` staat in `PROTECTED_PAGE_PREFIXES`; de oude `/api/admin/transporters`-routes zijn weg.
+
+Open voor Antigravity (niet dringend):
+- [ ] **29. `/map`, transporteur:** vraagt 500 open ritten op, maar `get_open_shipments` geeft er maximaal 200. Boven de 200 kan een autobedrijf ten onrechte `"Geen open ritten meer gevonden"` tonen. Haal bij een klik de ontbrekende ritten op met `p_shipment_id`.
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
@@ -222,7 +221,7 @@ Taken Antigravity (na 20 t/m 24):
 6. [ ] Supabase > Authentication > Sign In / Providers > Email: minimale wachtwoordlengte op 10 (pas dit samen aan met `PASSWORD_MIN_LENGTH`). Laat "huidig wachtwoord verplicht" uit.
 7. [ ] Optioneel, bij eigen SMTP: laat de link in het mailsjabloon "Reset password" wijzen naar `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery`. Dan werkt de herstellink ook op een ander apparaat.
 8. [x] `0010_open_dealer_map.sql` staat live (30-12). Verifieer nooit een autobedrijf dat zich als transporteur aanmeldt: een geverifieerd account ziet bedrijfsnaam en ophaalplaats van open ritten.
-9. [ ] Akkoord op `0011` en `CRON_SECRET` in Vercel. Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
+9. [x] `0011` en `CRON_SECRET` staan live (30-12). Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
 
 ---
 

@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
 
 const DEALER = "11111111-1111-4111-8111-111111111111";
 const TRANSPORTER = "22222222-2222-4222-8222-222222222222";
@@ -12,12 +11,6 @@ type Db = Record<string, Row[]>;
 /** Minimale in-memory vervanger voor de Supabase-querybuilder (alleen wat deze routes gebruiken). */
 function fakeClient(db: Db) {
   return {
-    // Alleen wat de verouderde verify-route nodig heeft; review_company zelf is op PostgreSQL getest.
-    rpc: async (_fn: string, a: { p_user_id: string; p_verified: boolean }) => {
-      const row = db.profiles.find((r) => r.id === a.p_user_id);
-      if (row) row.is_verified = a.p_verified;
-      return { data: Boolean(row), error: null };
-    },
     from(table: string) {
       let rows = db[table] ?? [];
       let op: "select" | "update" | "delete" = "select";
@@ -56,8 +49,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   createSupabaseAdminClient: () => (state.adminClients++, fakeClient(state.db)),
 }));
 
-import { GET } from "@/app/api/admin/transporters/route";
-import { POST as VERIFY } from "@/app/api/admin/transporters/[id]/verify/route";
 import { POST as NOTIFY } from "@/app/api/shipments/[id]/notify/route";
 import { isAdminUser } from "@/lib/supabase/admin-auth";
 
@@ -105,35 +96,6 @@ describe("admin-check", () => {
     vi.stubEnv("ADMIN_EMAILS", "");
     expect(isAdminUser({ email: "admin@example.nl", ...confirmed })).toBe(false);
     expect(isAdminUser({ email: "", ...confirmed })).toBe(false);
-  });
-
-  it("niet-admin krijgt 403 zonder dat de service role wordt gebruikt", async () => {
-    state.user = { id: TRANSPORTER, email: "trans@example.nl", ...confirmed };
-    expect((await GET(new NextRequest("http://localhost/api/admin/transporters"))).status).toBe(403);
-    expect((await VERIFY(post({ verified: true }), p(TRANSPORTER))).status).toBe(403);
-    expect(state.adminClients).toBe(0);
-    expect(state.db.profiles[1].is_verified).toBe(false);
-  });
-});
-
-describe("admin transporteurs", () => {
-  it("lijst bevat alleen transporteurs en filtert op status", async () => {
-    const all = await (await GET(new NextRequest("http://localhost/api/admin/transporters"))).json();
-    expect(all.total).toBe(1);
-    expect(all.transporters[0].id).toBe(TRANSPORTER);
-    const verified = await (await GET(new NextRequest("http://localhost/api/admin/transporters?status=verified"))).json();
-    expect(verified.transporters).toEqual([]);
-    expect((await GET(new NextRequest("http://localhost/api/admin/transporters?status=x"))).status).toBe(400);
-  });
-
-  it("verifieert en trekt in; dealers en ongeldige bodies worden geweigerd", async () => {
-    expect((await VERIFY(post({ verified: true }), p(TRANSPORTER))).status).toBe(200);
-    expect(state.db.profiles[1].is_verified).toBe(true);
-    await VERIFY(post({ verified: false }), p(TRANSPORTER));
-    expect(state.db.profiles[1].is_verified).toBe(false);
-    expect((await VERIFY(post({ verified: true }), p(DEALER))).status).toBe(403);
-    expect((await VERIFY(post({ verified: "ja" }), p(TRANSPORTER))).status).toBe(400);
-    expect((await VERIFY(post({ verified: true }), p("x"))).status).toBe(400);
   });
 });
 

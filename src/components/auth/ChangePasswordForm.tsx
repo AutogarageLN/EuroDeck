@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/components/lib/supabase-browser";
+import { ROLE_HOME } from "@/lib/roles";
 import {
   changePasswordSchema,
   PASSWORD_MIN_LENGTH,
@@ -75,8 +76,8 @@ export function ChangePasswordForm({
           .select("role")
           .eq("id", data.user.id)
           .maybeSingle();
-        if (prof?.role === "transporter") {
-          setAppDestination("/driver");
+        if (prof?.role === "transporter" || prof?.role === "dealer") {
+          setAppDestination(ROLE_HOME[prof.role]);
         }
       }
 

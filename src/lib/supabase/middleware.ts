@@ -5,7 +5,7 @@ import { requiredRoleForPage, ROLE_HOME } from "@/lib/roles";
 import { getSupabaseAnonKey, getSupabaseUrl } from "./env";
 
 /** Pagina's die een sessie vereisen. Alles daarbuiten (/, /login, /brand/*, ...) is publiek. */
-export const PROTECTED_PAGE_PREFIXES = ["/map", "/driver", "/shipments", "/documents", "/profile", "/admin", "/reset-password"] as const;
+export const PROTECTED_PAGE_PREFIXES = ["/map", "/driver", "/shipments", "/documents", "/profile", "/admin", "/reset-password", "/aanmelden/bewijs"] as const;
 
 /** Route waar Supabase Auth (magic link / PKCE) de `?code=` inwisselt voor een sessie. */
 export const AUTH_CALLBACK_PATH = "/api/auth/callback";

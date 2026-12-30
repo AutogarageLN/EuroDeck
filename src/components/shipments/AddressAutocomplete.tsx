@@ -174,12 +174,14 @@ export function AddressAutocomplete({
   }, [mapboxToken, query]);
 
   const applyCatalogLocation = (loc: LocationSearchResult) => {
-    // Resolve lat/lng: prefer catalog coordinates, fallback to matching city preset or current valid coords
+    // Resolve lat/lng: prefer catalog coordinates, fallback to matching city preset (never previous value.lat/lng)
     const cityMatch = EUROPE_CITIES.find(
-      (c) => c.city.toLowerCase() === loc.city.toLowerCase()
+      (c) =>
+        c.city.toLowerCase() === loc.city.toLowerCase() &&
+        c.country.toLowerCase() === loc.country_code.toLowerCase()
     );
-    const lat = loc.lat ?? cityMatch?.lat ?? value.lat ?? null;
-    const lng = loc.lng ?? cityMatch?.lng ?? value.lng ?? null;
+    const lat = loc.lat ?? cityMatch?.lat ?? null;
+    const lng = loc.lng ?? cityMatch?.lng ?? null;
 
     setSelectedLoc(loc);
     setLocQuery(loc.name);
@@ -208,6 +210,25 @@ export function AddressAutocomplete({
     onChange({ ...value, location_id: null });
   };
 
+  const handleManualAddressChange = (
+    patch: Partial<
+      Pick<AddressValue, "address" | "postal_code" | "city" | "country">
+    >
+  ) => {
+    if (selectedLoc) {
+      setSelectedLoc(null);
+      setLocQuery("");
+      onLocationSelected?.(null);
+    }
+    onChange({
+      ...value,
+      ...patch,
+      location_id: null,
+      lat: null,
+      lng: null,
+    });
+  };
+
   const applyMapboxFeature = (feat: MapboxFeature) => {
     const [lng, lat] = feat.center;
     const postcodeCtx = feat.context?.find((c) => c.id?.startsWith("postcode"));
@@ -221,9 +242,15 @@ export function AddressAutocomplete({
       .slice(0, 2)
       .toUpperCase();
 
+    if (selectedLoc) {
+      setSelectedLoc(null);
+      setLocQuery("");
+      onLocationSelected?.(null);
+    }
     skipNextMapboxSearchRef.current = true;
     onChange({
       ...value,
+      location_id: null,
       address: isAddressFeature ? streetLine : value.address,
       city: cityName,
       postal_code: postcodeCtx?.text ?? value.postal_code,
@@ -239,8 +266,14 @@ export function AddressAutocomplete({
   const applyCityPreset = (label: string) => {
     const city = EUROPE_CITIES.find((c) => c.label === label);
     if (!city) return;
+    if (selectedLoc) {
+      setSelectedLoc(null);
+      setLocQuery("");
+      onLocationSelected?.(null);
+    }
     onChange({
       ...value,
+      location_id: null,
       city: city.city,
       country: city.country,
       lat: city.lat,
@@ -554,7 +587,9 @@ export function AddressAutocomplete({
             type="text"
             required
             value={value.address}
-            onChange={(e) => onChange({ ...value, address: e.target.value })}
+            onChange={(e) =>
+              handleManualAddressChange({ address: e.target.value })
+            }
             placeholder="Höherweg 210"
             className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
@@ -568,7 +603,9 @@ export function AddressAutocomplete({
             type="text"
             value={value.postal_code}
             onChange={(e) =>
-              onChange({ ...value, postal_code: e.target.value.toUpperCase() })
+              handleManualAddressChange({
+                postal_code: e.target.value.toUpperCase(),
+              })
             }
             placeholder="40233"
             className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
@@ -583,7 +620,9 @@ export function AddressAutocomplete({
             type="text"
             required
             value={value.city}
-            onChange={(e) => onChange({ ...value, city: e.target.value })}
+            onChange={(e) =>
+              handleManualAddressChange({ city: e.target.value })
+            }
             placeholder="Düsseldorf"
             className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           />
@@ -595,7 +634,9 @@ export function AddressAutocomplete({
           </label>
           <select
             value={value.country}
-            onChange={(e) => onChange({ ...value, country: e.target.value })}
+            onChange={(e) =>
+              handleManualAddressChange({ country: e.target.value })
+            }
             className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
           >
             {COUNTRY_OPTIONS.map((cc) => (

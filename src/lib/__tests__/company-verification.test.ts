@@ -215,6 +215,17 @@ describe("beheer", () => {
     s.rpc = { data: false, error: null };
     expect((await review({ verified: true, without_document: true })).status).toBe(403);
   });
+
+  it("bewaart de reden ook bij intrekken, en niet dubbel bij het afwijzen van een openstaand stuk", async () => {
+    asAdmin();
+    s.docs = [{ id: DOC, user_id: USER, status: "approved", rejection_reason: null, created_at: "1" }];
+    expect((await review({ verified: false, reason: "Uitgeschreven" })).status).toBe(200);
+    expect(s.docs).toHaveLength(2);
+    expect(s.docs[1]).toMatchObject({ user_id: USER, status: "rejected", rejection_reason: "Uitgeschreven", reviewed_by: OTHER });
+    s.docs = [{ id: DOC, user_id: USER, status: "rejected", rejection_reason: "Onleesbaar", created_at: "1" }]; // zoals review_company hem achterlaat
+    await review({ verified: false, document_id: DOC, reason: "Onleesbaar" });
+    expect(s.docs).toHaveLength(1);
+  });
 });
 
 describe("opruimen na de bewaartermijn", () => {

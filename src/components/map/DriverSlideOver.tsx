@@ -13,6 +13,7 @@ import {
 interface DriverSlideOverProps {
   driver: LiveDriver | null;
   onClose: () => void;
+  showOfferButton?: boolean;
 }
 
 const DEFAULT_TRAILER_CAPACITY: Record<TrailerType, number> = {
@@ -39,7 +40,11 @@ function formatExpiry(expiresAt: string, nowMs: number | null): {
   return { label: `Nog ${hours}u ${mins}m`, soon: hours < 3 };
 }
 
-export function DriverSlideOver({ driver, onClose }: DriverSlideOverProps) {
+export function DriverSlideOver({
+  driver,
+  onClose,
+  showOfferButton = false,
+}: DriverSlideOverProps) {
   const [nowMs, setNowMs] = useState<number | null>(null);
 
   useEffect(() => {
@@ -212,25 +217,29 @@ export function DriverSlideOver({ driver, onClose }: DriverSlideOverProps) {
             </div>
           )}
 
-          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            Contactgegevens van de transporteur worden na het matchen van een
-            rit automatisch gedeeld in het ritdossier.
-          </p>
+          {showOfferButton && (
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              Contactgegevens van de transporteur worden na het matchen van een
+              rit automatisch gedeeld in het ritdossier.
+            </p>
+          )}
         </div>
 
-        {/* Footer CTA */}
-        <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-          <Link
-            href={`/shipments/new?driver=${encodeURIComponent(
-              driver.id
-            )}&from=${encodeURIComponent(
-              driver.current_label
-            )}&to=${encodeURIComponent(driver.destination_label ?? "")}`}
-            className="flex min-h-[44px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
-          >
-            Rit aanbieden
-          </Link>
-        </div>
+        {/* Footer CTA — alleen voor autobedrijven */}
+        {showOfferButton && (
+          <div className="border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+            <Link
+              href={`/shipments/new?driver=${encodeURIComponent(
+                driver.id
+              )}&from=${encodeURIComponent(
+                driver.current_label
+              )}&to=${encodeURIComponent(driver.destination_label ?? "")}`}
+              className="flex min-h-[44px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+            >
+              Rit aanbieden
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Download, Plus, Search } from "lucide-react";
+import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_SHIPMENTS } from "@/components/lib/demo-data";
 import { formatLicensePlate } from "@/components/lib/format-plate";
 import {
@@ -102,7 +103,9 @@ export default function ShipmentsPage() {
     supabaseReady ? [] : DEMO_SHIPMENTS
   );
   const [loading, setLoading] = useState(supabaseReady);
-  const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [userRole, setUserRole] = useState<UserRole | null>(() =>
+    supabaseReady ? null : "dealer"
+  );
   const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ShipmentStatus | "all">("all");
@@ -314,13 +317,26 @@ export default function ShipmentsPage() {
               Exporteer CSV
             </button>
           )}
-          <Link
-            href="/shipments/new"
-            className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
-          >
-            <Plus className="h-4 w-4" />
-            Nieuwe rit
-          </Link>
+          {userRole === "dealer" &&
+            (userIsVerified ? (
+              <Link
+                href="/shipments/new"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+              >
+                <Plus className="h-4 w-4" />
+                Nieuwe rit
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Beschikbaar zodra uw account is goedgekeurd"
+                className="inline-flex h-10 cursor-not-allowed items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                Nieuwe rit
+              </button>
+            ))}
         </div>
       </div>
 
@@ -355,15 +371,17 @@ export default function ShipmentsPage() {
         </div>
       </div>
 
-      {/* Unverified Transporter Notice */}
-      {supabaseReady &&
-        !loading &&
-        userRole === "transporter" &&
-        !userIsVerified && (
-          <div className="rounded-[8px] border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 px-4 py-3 text-[13px] text-[var(--status-warning)]">
-            Uw account wordt gecontroleerd. Daarna ziet u open ritten.
-          </div>
-        )}
+      {/* Unverified Account Notice (beide rollen) */}
+      {supabaseReady && !loading && !userIsVerified && (
+        <VerificationBanner
+          role={userRole}
+          pendingDetail={
+            userRole === "transporter"
+              ? "Daarna ziet u open ritten."
+              : "Daarna kunt u ritten plaatsen en beheren."
+          }
+        />
+      )}
 
       {loadError && (
         <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-4 py-3 text-[13px] text-[var(--status-danger)]">
@@ -384,26 +402,39 @@ export default function ShipmentsPage() {
       ) : filtered.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center">
           <p className="text-[14px] font-medium text-[var(--text-primary)]">
-            {userRole === "transporter" && !userIsVerified
+            {!userIsVerified
               ? "Uw account wordt gecontroleerd"
               : "Geen ritten gevonden"}
           </p>
           <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-            {userRole === "transporter" && !userIsVerified
-              ? "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
+            {!userIsVerified
+              ? userRole === "transporter"
+                ? "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
+                : "Uw account wordt gecontroleerd. Daarna kunt u nieuwe ritten plaatsen."
               : userRole === "transporter"
               ? "Er zijn op dit moment geen ritten binnen dit filter."
               : "Pas uw filter aan of maak een nieuwe transportopdracht aan."}
           </p>
-          {userRole !== "transporter" && (
-            <Link
-              href="/shipments/new"
-              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Nieuwe rit
-            </Link>
-          )}
+          {userRole === "dealer" &&
+            (userIsVerified ? (
+              <Link
+                href="/shipments/new"
+                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Nieuwe rit
+              </Link>
+            ) : (
+              <button
+                type="button"
+                disabled
+                title="Beschikbaar zodra uw account is goedgekeurd"
+                className="mt-4 inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Nieuwe rit
+              </button>
+            ))}
         </div>
       ) : (
         <>

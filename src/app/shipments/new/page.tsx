@@ -1,14 +1,16 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Search } from "lucide-react";
+import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_SHIPMENTS } from "@/components/lib/demo-data";
 import { EUROPE_CITIES } from "@/components/lib/europe-cities";
 import {
   getMapboxToken,
   getSupabaseBrowserClient,
+  isSupabaseConfigured,
 } from "@/components/lib/supabase-browser";
 import type { PricingMode, ShipmentRow } from "@/components/lib/types";
 import {
@@ -185,6 +187,36 @@ function NewShipmentFormContent() {
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const supabaseReady = isSupabaseConfigured();
+  const [isVerified, setIsVerified] = useState<boolean | null>(() =>
+    supabaseReady ? null : true
+  );
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let cancelled = false;
+    (async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        if (!cancelled) setIsVerified(false);
+        return;
+      }
+      const { data: prof } = await supabase
+        .from("profiles")
+        .select("is_verified")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!cancelled) {
+        setIsVerified(Boolean(prof?.is_verified));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleCountryChange = (cc: string) => {
     setVehicleCountry(cc);
@@ -283,6 +315,12 @@ function NewShipmentFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (supabaseReady && isVerified !== true) {
+      setErrorMsg(
+        "Uw bedrijf moet eerst door EuroDeck zijn goedgekeurd voordat u een rit kunt plaatsen."
+      );
+      return;
+    }
     setSubmitting(true);
 
     const [pickupCoords, dropoffCoords] = await Promise.all([
@@ -524,6 +562,13 @@ function NewShipmentFormContent() {
           handmatige import-invoer.
         </p>
       </div>
+
+      {supabaseReady && isVerified === false && (
+        <VerificationBanner
+          role="dealer"
+          pendingDetail="Daarna kunt u nieuwe ritten plaatsen."
+        />
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* 1. Voertuig */}
@@ -941,8 +986,8 @@ function NewShipmentFormContent() {
           </Link>
           <button
             type="submit"
-            disabled={submitting}
-            className="inline-flex h-10 items-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+            disabled={submitting || (supabaseReady && isVerified !== true)}
+            className="inline-flex h-10 items-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Aanmaken..." : "Rit plaatsen"}
           </button>
