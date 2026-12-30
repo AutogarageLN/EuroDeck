@@ -222,6 +222,10 @@ export type TransportDocumentRow = {
   verified_count?: number;
   /** 0006 */
   last_verified_at?: string | null;
+  /** 0008: `uploaded` = eigen volmacht van de dealer (geen QR, geen vaste payload). */
+  source?: "generated" | "uploaded";
+  /** 0008: oorspronkelijke bestandsnaam bij `uploaded`. */
+  original_filename?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -360,6 +364,19 @@ export type LiveDriver = {
   updated_at: string;
 };
 
+/**
+ * Rij uit de RPC get_open_shipments(): open rit zoals een transporteur die vóór de match ziet.
+ * Bewust zonder adres, contact, VIN, kenteken, vrijgavecode, instructies en dealer.
+ */
+export type OpenShipment = Pick<
+  ShipmentRow,
+  | "id" | "reference_code" | "status" | "vehicle_country" | "make" | "model" | "color"
+  | "weight_kg" | "length_mm" | "width_mm" | "height_mm" | "is_running" | "requires_winch"
+  | "pickup_city" | "pickup_country" | "pickup_window_start" | "pickup_window_end"
+  | "dropoff_city" | "dropoff_country" | "dropoff_window_end"
+  | "pricing_mode" | "target_price_eur" | "created_at"
+>;
+
 export type RouteShipment = {
   id: string;
   reference_code: string;
@@ -478,6 +495,24 @@ export type Database = {
       accept_offer: {
         Args: { p_offer_id: string };
         Returns: ShipmentRow;
+      };
+      get_open_shipments: {
+        Args: { p_shipment_id?: string | null; p_limit?: number };
+        Returns: OpenShipment[];
+      };
+      replace_shipment_photo: {
+        Args: {
+          p_photo_id: string;
+          p_storage_path: string;
+          p_note?: string | null;
+          p_lat?: number | null;
+          p_lng?: number | null;
+        };
+        Returns: ShipmentPhotoRow;
+      };
+      digital_cmr_enabled: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
       };
       transition_shipment_status: {
         Args: { p_shipment_id: string; p_new_status: ShipmentStatus };

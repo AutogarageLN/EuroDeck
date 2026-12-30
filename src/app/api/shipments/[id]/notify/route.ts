@@ -3,6 +3,7 @@ import { apiError, notFoundOrForbidden } from "@/lib/api/respond";
 import { getAppUrl } from "@/lib/app-url";
 import { loadShipmentForParticipant } from "@/lib/documents/access";
 import { sendShipmentNotification, type NotificationEvent } from "@/lib/notifications";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { requireUser } from "@/lib/supabase/auth";
 import { uuidSchema } from "@/lib/validation/common";
 import { parseJsonBody } from "@/lib/validation/http";
@@ -33,18 +34,18 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let shipment: ShipmentRow;
   let event: NotificationEvent;
   if (body.event === "offer_created") {
-    // De bieder is nog geen deelnemer: eigen bod + (via RLS zichtbare) open rit controleren.
-    const [{ data: offer }, { data: open }] = await Promise.all([
-      supabase
-        .from("shipment_offers")
-        .select("*")
-        .eq("id", body.offer_id)
-        .eq("shipment_id", id.data)
-        .eq("transporter_id", user.id)
-        .maybeSingle(),
-      supabase.from("shipments").select("*").eq("id", id.data).maybeSingle(),
-    ]);
-    if (!offer || !open) return notFoundOrForbidden("Bod");
+    // De bieder is nog geen deelnemer en mag de rit niet zelf lezen: eerst het eigen bod
+    // controleren (RLS + expliciet), pas daarna de rit ophalen met de service role.
+    const { data: offer } = await supabase
+      .from("shipment_offers")
+      .select("*")
+      .eq("id", body.offer_id)
+      .eq("shipment_id", id.data)
+      .eq("transporter_id", user.id)
+      .maybeSingle();
+    if (!offer) return notFoundOrForbidden("Bod");
+    const { data: open } = await createSupabaseAdminClient().from("shipments").select("*").eq("id", id.data).maybeSingle();
+    if (!open) return notFoundOrForbidden("Bod");
     if (offer.status !== "pending" || open.status !== "open") {
       return apiError(409, "invalid_status", "Dit bod staat niet meer open.");
     }
