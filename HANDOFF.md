@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0, 0a, 0b, 1, 2, 3, 4, 5, 7) afgerond** (op branch `feat/ui-fase6-deel2`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
-- **Laatste update door:** Antigravity (Frontend Lead — Fase 6 deel 2: taken 2 t/m 5 + Fase 5 UI)
-- **Actieve branches:** `main`, `feat/ui-fase6`, `feat/ui-fase6-deel2`
+- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0 t/m 5, 7 t/m 19) afgerond** (taak 19 op nieuwe branch `feat/ui-fase6-deel4`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
+- **Laatste update door:** Antigravity (Frontend Lead — Taak 19: `AddressAutocomplete` verouderde coördinaten gewist)
+- **Actieve branches:** `main`, `feat/ui-fase6-deel4`
 
 ---
 
@@ -172,7 +172,7 @@ Taken 2 t/m 5 en 8 t/m 15 gecontroleerd en akkoord. Vervolgpunten afgerond op ni
 
 #### Controle van `feat/ui-fase6-deel3` (Claude, 30-12)
 Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vanaf `main`:
-- [ ] **19. `AddressAutocomplete`:** wie na een gekozen locatie de straat, postcode, plaats of het land met de hand wijzigt, houdt de oude coördinaten. De rit staat dan op de verkeerde plek en transporteurs vinden hem niet langs hun route. Zet bij zo'n wijziging `lat`, `lng` en `location_id` op `null`; `/shipments/new` zoekt de coördinaten bij verzenden al opnieuw op. Zelfde bij een locatie zonder eigen coördinaten: niet terugvallen op de vorige (`value.lat`).
+- [x] **19. `AddressAutocomplete`:** handmatige wijziging van straat, postcode, plaats of land wist nu direct `lat`, `lng`, `location_id` en eventuele gekoppelde cataloguslocatie (`selectedLoc`), zodat `/shipments/new` bij verzenden de juiste coördinaten opnieuw opzoekt. Ook `applyCatalogLocation` valt niet langer terug op `value.lat`/`value.lng` wanneer een locatie geen eigen coördinaten heeft, en `applyMapboxFeature`/`applyCityPreset` koppelen een eventueel eerder gekozen cataloguslocatie los (`location_id: null`). *(Afgerond op `feat/ui-fase6-deel4`, meegenomen in `feat/ui-rollen`.)*
 - [ ] **20. `src/components/lib/demo-data.ts`:** vervang de bedrijfsnaam in `DEMO_PROFILE` en `DEMO_SHIPMENTS` (2×) door `Voorbeeld Automotive B.V.` en de contactpersoon (2×) door `Sam de Vries`; `D-LN-330` wordt `D-ED-330`. Deze gegevens zitten ook in de JavaScript van de online site. Besluit Léon (30-12): eigen handelsbedrijven en persoonsnamen komen nergens in EuroDeck voor. Gebruik ze dus ook niet in schermen, voorbeelden, commits of dit bestand. Het bedrijf achter EuroDeck is LN Capital B.V.; het domein wordt `eurodeck.com`.
 
 #### Autobedrijven en transporteurs gescheiden (Claude, 30-12)
