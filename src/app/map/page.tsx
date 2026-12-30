@@ -33,8 +33,11 @@ function formatShortExpiry(expiresAt: string, nowMs: number | null): string {
 export default function MapPage() {
   const supabaseReady = isSupabaseConfigured();
 
-  const [drivers, setDrivers] = useState<LiveDriver[]>(DEMO_DRIVERS);
+  const [drivers, setDrivers] = useState<LiveDriver[]>(() =>
+    supabaseReady ? [] : DEMO_DRIVERS
+  );
   const [loading, setLoading] = useState(supabaseReady);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedDriver, setSelectedDriver] = useState<LiveDriver | null>(null);
   const [mobileView, setMobileView] = useState<"map" | "list">("map");
   const [clientNowMs, setClientNowMs] = useState<number | null>(null);
@@ -112,13 +115,16 @@ export default function MapPage() {
         require_winch: requireWinch,
       });
 
-      if (!error && Array.isArray(data) && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         setDrivers(data as LiveDriver[]);
+        setLoadError(null);
       } else {
-        setDrivers(DEMO_DRIVERS);
+        setDrivers([]);
+        setLoadError("Kon chauffeurs niet laden. Probeer het later opnieuw.");
       }
     } catch {
-      setDrivers(DEMO_DRIVERS);
+      setDrivers([]);
+      setLoadError("Kon chauffeurs niet laden. Probeer het later opnieuw.");
     } finally {
       hasLoadedRef.current = true;
       setLoading(false);
@@ -375,21 +381,40 @@ export default function MapPage() {
                 </div>
               ))}
             </div>
-          ) : filteredDrivers.length === 0 ? (
+          ) : loadError ? (
             <div className="flex h-full flex-col items-center justify-center p-8 text-center">
-              <p className="text-[13px] font-medium text-[var(--text-primary)]">
-                Geen chauffeurs gevonden
-              </p>
-              <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-                Verruim het aantal vrije plekken, gewicht of de regiofilter.
+              <p className="text-[13px] font-medium text-[var(--status-danger)]">
+                {loadError}
               </p>
               <button
                 type="button"
-                onClick={resetFilters}
-                className="mt-4 h-9 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                onClick={() => void fetchDrivers()}
+                className="mt-4 h-9 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-4 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
               >
-                Filters resetten
+                Opnieuw proberen
               </button>
+            </div>
+          ) : filteredDrivers.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center p-8 text-center">
+              <p className="text-[13px] font-medium text-[var(--text-primary)]">
+                {hasFilters
+                  ? "Geen chauffeurs gevonden"
+                  : "Geen chauffeurs in dit gebied"}
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                {hasFilters
+                  ? "Verruim het aantal vrije plekken, gewicht of de regiofilter."
+                  : "Zoom uit of schuif de kaart om chauffeurs elders in Europa te zien."}
+              </p>
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-4 h-9 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                >
+                  Filters resetten
+                </button>
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-[var(--border-subtle)]">

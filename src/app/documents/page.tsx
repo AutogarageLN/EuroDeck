@@ -67,6 +67,7 @@ function DocumentsPageContent() {
   const [emailModalDoc, setEmailModalDoc] =
     useState<TransportDocumentRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole>("dealer");
   const [digitalCmrEnabled, setDigitalCmrEnabled] = useState<boolean>(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
@@ -88,12 +89,10 @@ function DocumentsPageContent() {
         } = await supabase.auth.getUser();
         if (!user) {
           if (!cancelled) {
-            setDocuments(DEMO_DOCUMENTS);
-            setShipmentsById(
-              Object.fromEntries(DEMO_SHIPMENTS.map((s) => [s.id, s]))
-            );
-            setSelectedId((prev) => prev ?? DEMO_DOCUMENTS[0]?.id ?? null);
-            setIsDemoMode(true);
+            setDocuments([]);
+            setShipmentsById({});
+            setIsDemoMode(false);
+            setLoadError("Log opnieuw in om uw documenten te bekijken.");
             setLoading(false);
           }
           return;
@@ -116,11 +115,14 @@ function DocumentsPageContent() {
           if (!docsRes.error && Array.isArray(docsRes.data)) {
             setDocuments(docsRes.data);
             setIsDemoMode(false);
+            setLoadError(null);
             if (docsRes.data.length > 0 && !initialDocParam) {
               setSelectedId(docsRes.data[0].id);
             }
           } else {
-            setIsDemoMode(true);
+            setDocuments([]);
+            setIsDemoMode(false);
+            setLoadError("Kon documenten niet laden. Probeer het later opnieuw.");
           }
           if (!shipsRes.error && Array.isArray(shipsRes.data)) {
             setShipmentsById(
@@ -131,7 +133,9 @@ function DocumentsPageContent() {
         }
       } catch {
         if (!cancelled) {
-          setIsDemoMode(true);
+          setDocuments([]);
+          setIsDemoMode(false);
+          setLoadError("Kon documenten niet laden. Probeer het later opnieuw.");
           setLoading(false);
         }
       }
@@ -316,6 +320,12 @@ function DocumentsPageContent() {
                   <div className="h-3 w-48 animate-pulse rounded bg-[var(--bg-elevated)]" />
                 </div>
               ))}
+            </div>
+          ) : loadError ? (
+            <div className="p-8 text-center">
+              <p className="text-[13px] font-medium text-[var(--status-danger)]">
+                {loadError}
+              </p>
             </div>
           ) : filtered.length === 0 ? (
             <div className="p-8 text-center">
@@ -550,42 +560,53 @@ function DocumentsPageContent() {
             {/* Scrollable A4 Paper Stage (or Uploaded PDF Viewer) */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               {selectedDoc.source === "uploaded" ? (
-                <div className="mx-auto flex h-full min-h-[540px] max-w-[820px] flex-col gap-3">
+                <div className="mx-auto max-w-[680px] space-y-3">
                   {selectedDoc.revoked_at && (
                     <div className="rounded-[8px] border border-[var(--status-danger)]/50 bg-[var(--status-danger)]/10 px-4 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[var(--status-danger)]">
                       Ingetrokken — {formatUtcShort(selectedDoc.revoked_at)}
                     </div>
                   )}
-                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-[12px]">
-                    <div>
-                      <div className="font-semibold text-[var(--text-primary)]">
+                  <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-4">
+                    <div className="space-y-1">
+                      <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+                        Geüploade afhaalmachtiging (PDF)
+                      </div>
+                      <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
                         {selectedDoc.original_filename || "Eigen volmacht (PDF)"}
-                      </div>
-                      <div className="text-[var(--text-secondary)]">
-                        Geüploade afhaalmachtiging · {selectedDoc.doc_number}
-                      </div>
+                      </h2>
+                      <p className="text-[12px] tabular-nums text-[var(--text-secondary)]">
+                        Documentnummer: {selectedDoc.doc_number} ·{" "}
+                        {formatUtcShort(selectedDoc.created_at)}
+                      </p>
                     </div>
-                    <a
-                      href={
-                        isDemoMode
-                          ? "#demo-pdf"
-                          : `/api/documents/${selectedDoc.id}/download`
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      PDF openen
-                    </a>
+                    <p className="text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                      Dit is een door het autobedrijf geüploade eigen volmacht.
+                      Open of download het PDF-bestand direct hieronder.
+                    </p>
+                    <div>
+                      <a
+                        href={
+                          isDemoMode
+                            ? "#demo-pdf"
+                            : `/api/documents/${selectedDoc.id}/download`
+                        }
+                        target={isDemoMode ? undefined : "_blank"}
+                        rel={isDemoMode ? undefined : "noreferrer"}
+                        onClick={(e) => {
+                          if (isDemoMode) {
+                            e.preventDefault();
+                            setNotice(
+                              `PDF-download loopt live via GET /api/documents/${selectedDoc.id}/download.`
+                            );
+                          }
+                        }}
+                        className="inline-flex h-10 items-center gap-2 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                      >
+                        <Download className="h-4 w-4" />
+                        PDF openen
+                      </a>
+                    </div>
                   </div>
-                  {!isDemoMode && (
-                    <iframe
-                      title={selectedDoc.original_filename || selectedDoc.doc_number}
-                      src={`/api/documents/${selectedDoc.id}/download`}
-                      className="h-[680px] w-full flex-1 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--pdf-paper)]"
-                    />
-                  )}
                 </div>
               ) : (
                 <DocumentA4Preview

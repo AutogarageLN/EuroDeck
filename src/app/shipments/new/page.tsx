@@ -307,59 +307,63 @@ function NewShipmentFormContent() {
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (user) {
-          const { data, error } = await supabase
-            .from("shipments")
-            .insert({
-              dealer_id: user.id,
-              status: "open",
-              vehicle_country: v.vehicle_country,
-              license_plate: v.license_plate ?? null,
-              vin: v.vin ?? null,
-              make: v.make,
-              model: v.model,
-              color: v.color ?? null,
-              weight_kg: v.weight_kg ?? null,
-              length_mm: v.length_mm ?? null,
-              width_mm: v.width_mm ?? null,
-              height_mm: v.height_mm ?? null,
-              pickup_reference: v.pickup_reference ?? null,
-              pickup_location_id: pickup.location_id ?? null,
-              is_running: v.is_running,
-              requires_winch: v.requires_winch,
-              rdw_verified: v.rdw_verified,
-              pickup_company: v.pickup.company ?? null,
-              pickup_address: v.pickup.address,
-              pickup_city: v.pickup.city,
-              pickup_postal_code: v.pickup.postal_code ?? null,
-              pickup_country: v.pickup.country,
-              pickup_contact_name: v.pickup.contact_name ?? null,
-              pickup_contact_phone: v.pickup.contact_phone ?? null,
-              pickup_contact_email: v.pickup.contact_email ?? null,
-              pickup_location: toEwktPoint(v.pickup.lat, v.pickup.lng),
-              pickup_window_start: v.pickup_window_start ?? null,
-              pickup_window_end: v.pickup_window_end ?? null,
-              dropoff_company: v.dropoff.company ?? null,
-              dropoff_address: v.dropoff.address,
-              dropoff_city: v.dropoff.city,
-              dropoff_postal_code: v.dropoff.postal_code ?? null,
-              dropoff_country: v.dropoff.country,
-              dropoff_contact_name: v.dropoff.contact_name ?? null,
-              dropoff_contact_phone: v.dropoff.contact_phone ?? null,
-              dropoff_location: toEwktPoint(v.dropoff.lat, v.dropoff.lng),
-              dropoff_window_end: v.dropoff_window_end ?? null,
-              pricing_mode: v.pricing_mode,
-              target_price_eur: v.target_price_eur ?? null,
-              sender_instructions: v.sender_instructions ?? null,
-            })
-            .select("id")
-            .single();
-          if (error) throw error;
-          if (data?.id) {
-            router.push(`/shipments/${data.id}`);
-            return;
-          }
+        if (!user) {
+          router.push("/login?next=/shipments/new");
+          return;
         }
+
+        const { data, error } = await supabase
+          .from("shipments")
+          .insert({
+            dealer_id: user.id,
+            status: "open",
+            vehicle_country: v.vehicle_country,
+            license_plate: v.license_plate ?? null,
+            vin: v.vin ?? null,
+            make: v.make,
+            model: v.model,
+            color: v.color ?? null,
+            weight_kg: v.weight_kg ?? null,
+            length_mm: v.length_mm ?? null,
+            width_mm: v.width_mm ?? null,
+            height_mm: v.height_mm ?? null,
+            pickup_reference: v.pickup_reference ?? null,
+            pickup_location_id: pickup.location_id ?? null,
+            is_running: v.is_running,
+            requires_winch: v.requires_winch,
+            rdw_verified: v.rdw_verified,
+            pickup_company: v.pickup.company ?? null,
+            pickup_address: v.pickup.address,
+            pickup_city: v.pickup.city,
+            pickup_postal_code: v.pickup.postal_code ?? null,
+            pickup_country: v.pickup.country,
+            pickup_contact_name: v.pickup.contact_name ?? null,
+            pickup_contact_phone: v.pickup.contact_phone ?? null,
+            pickup_contact_email: v.pickup.contact_email ?? null,
+            pickup_location: toEwktPoint(v.pickup.lat, v.pickup.lng),
+            pickup_window_start: v.pickup_window_start ?? null,
+            pickup_window_end: v.pickup_window_end ?? null,
+            dropoff_company: v.dropoff.company ?? null,
+            dropoff_address: v.dropoff.address,
+            dropoff_city: v.dropoff.city,
+            dropoff_postal_code: v.dropoff.postal_code ?? null,
+            dropoff_country: v.dropoff.country,
+            dropoff_contact_name: v.dropoff.contact_name ?? null,
+            dropoff_contact_phone: v.dropoff.contact_phone ?? null,
+            dropoff_location: toEwktPoint(v.dropoff.lat, v.dropoff.lng),
+            dropoff_window_end: v.dropoff_window_end ?? null,
+            pricing_mode: v.pricing_mode,
+            target_price_eur: v.target_price_eur ?? null,
+            sender_instructions: v.sender_instructions ?? null,
+          })
+          .select("id")
+          .single();
+        if (error) throw error;
+        if (data?.id) {
+          router.push(`/shipments/${data.id}`);
+          return;
+        }
+        throw new Error("Rit is niet opgeslagen. Probeer het opnieuw.");
       }
 
       const demoId = `demo-ship-${Date.now()}`;
