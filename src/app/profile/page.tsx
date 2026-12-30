@@ -24,6 +24,7 @@ const COUNTRY_OPTIONS = [
 export default function ProfilePage() {
   const supabaseReady = isSupabaseConfigured();
   const [profile, setProfile] = useState<Profile>(DEMO_PROFILE);
+  const [profileReady, setProfileReady] = useState(!supabaseReady);
   const [isDemoMode, setIsDemoMode] = useState(!supabaseReady);
   const [loading, setLoading] = useState(supabaseReady);
   const [savingProfile, setSavingProfile] = useState(false);
@@ -54,7 +55,11 @@ export default function ProfilePage() {
         } = await supabase.auth.getUser();
         if (!user) {
           if (!cancelled) {
-            setIsDemoMode(true);
+            setIsDemoMode(false);
+            setToast({
+              type: "error",
+              text: "Log opnieuw in om uw profiel te bekijken.",
+            });
             setLoading(false);
           }
           return;
@@ -66,17 +71,34 @@ export default function ProfilePage() {
           .eq("id", user.id)
           .single();
 
-        if (!cancelled && data && !error) {
-          setProfile(data as Profile);
-          setIsDemoMode(false);
-          if (data.default_signature_path) {
-            const { data: signed } = await supabase.storage
-              .from("signatures")
-              .createSignedUrl(data.default_signature_path, 3600);
-            if (signed?.signedUrl && !cancelled) {
-              setSignaturePreview(signed.signedUrl);
+        if (!cancelled) {
+          if (data && !error) {
+            setProfile(data as Profile);
+            setProfileReady(true);
+            setIsDemoMode(false);
+            if (data.default_signature_path) {
+              const { data: signed } = await supabase.storage
+                .from("signatures")
+                .createSignedUrl(data.default_signature_path, 3600);
+              if (signed?.signedUrl && !cancelled) {
+                setSignaturePreview(signed.signedUrl);
+              }
             }
+          } else {
+            setIsDemoMode(false);
+            setToast({
+              type: "error",
+              text: "Kon profielgegevens niet laden. Probeer het later opnieuw.",
+            });
           }
+        }
+      } catch {
+        if (!cancelled) {
+          setIsDemoMode(false);
+          setToast({
+            type: "error",
+            text: "Kon profielgegevens niet laden. Probeer het later opnieuw.",
+          });
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -221,6 +243,10 @@ export default function ProfilePage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           <div className="h-96 animate-pulse rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-7" />
           <div className="h-96 animate-pulse rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] lg:col-span-5" />
+        </div>
+      ) : !profileReady ? (
+        <div className="mt-6 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center text-[13px] text-[var(--text-secondary)]">
+          Profielgegevens konden niet worden geladen.
         </div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">

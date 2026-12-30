@@ -67,6 +67,7 @@ function DocumentsPageContent() {
   const [emailModalDoc, setEmailModalDoc] =
     useState<TransportDocumentRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole>("dealer");
   const [digitalCmrEnabled, setDigitalCmrEnabled] = useState<boolean>(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
@@ -88,12 +89,10 @@ function DocumentsPageContent() {
         } = await supabase.auth.getUser();
         if (!user) {
           if (!cancelled) {
-            setDocuments(DEMO_DOCUMENTS);
-            setShipmentsById(
-              Object.fromEntries(DEMO_SHIPMENTS.map((s) => [s.id, s]))
-            );
-            setSelectedId((prev) => prev ?? DEMO_DOCUMENTS[0]?.id ?? null);
-            setIsDemoMode(true);
+            setDocuments([]);
+            setShipmentsById({});
+            setIsDemoMode(false);
+            setLoadError("Log opnieuw in om uw documenten te bekijken.");
             setLoading(false);
           }
           return;
@@ -116,11 +115,14 @@ function DocumentsPageContent() {
           if (!docsRes.error && Array.isArray(docsRes.data)) {
             setDocuments(docsRes.data);
             setIsDemoMode(false);
+            setLoadError(null);
             if (docsRes.data.length > 0 && !initialDocParam) {
               setSelectedId(docsRes.data[0].id);
             }
           } else {
-            setIsDemoMode(true);
+            setDocuments([]);
+            setIsDemoMode(false);
+            setLoadError("Kon documenten niet laden. Probeer het later opnieuw.");
           }
           if (!shipsRes.error && Array.isArray(shipsRes.data)) {
             setShipmentsById(
@@ -131,7 +133,9 @@ function DocumentsPageContent() {
         }
       } catch {
         if (!cancelled) {
-          setIsDemoMode(true);
+          setDocuments([]);
+          setIsDemoMode(false);
+          setLoadError("Kon documenten niet laden. Probeer het later opnieuw.");
           setLoading(false);
         }
       }
@@ -316,6 +320,12 @@ function DocumentsPageContent() {
                   <div className="h-3 w-48 animate-pulse rounded bg-[var(--bg-elevated)]" />
                 </div>
               ))}
+            </div>
+          ) : loadError ? (
+            <div className="p-8 text-center">
+              <p className="text-[13px] font-medium text-[var(--status-danger)]">
+                {loadError}
+              </p>
             </div>
           ) : filtered.length === 0 ? (
             <div className="p-8 text-center">

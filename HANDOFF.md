@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) in uitvoering op `main`** — Taken 0, 0a, 0b, 1 en 7 afgerond door Antigravity (klaar voor migraties 0008 + 0009!)
-- **Laatste update door:** Antigravity (Frontend Lead — Fase 6 taken 0, 0a, 0b, 1 en 7)
-- **Actieve branches:** `main`
+- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0, 0a, 0b, 1, 2, 3, 4, 5, 7) afgerond** (op branch `feat/ui-fase6-deel2`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
+- **Laatste update door:** Antigravity (Frontend Lead — Fase 6 deel 2: taken 2 t/m 5 + Fase 5 UI)
+- **Actieve branches:** `main`, `feat/ui-fase6`, `feat/ui-fase6-deel2`
 
 ---
 
@@ -102,9 +102,9 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 4. [ ] Locaties steekproefsgewijs bevestigen: de OPENLANE-lijst is ongedateerd, en bij Domeinen, MOSOLF en BLG Cuxhaven/Kelheim ontbreken afhaaltijden. Alle `verified_at` en coördinaten staan nog op `NULL`.
 
 #### Vervolgtaak Antigravity (Fase 5 UI)
-1. **`/admin`:** lijst uit `GET /api/admin/transporters` met filter `pending`/`verified`/`all` en 1-klik (de)verifiëren. Bij `403 admin_only` een "geen toegang"-scherm; toon de menulink alleen als de GET `200` geeft.
-2. **Notificaties aansluiten** (zonder op het antwoord te wachten en zonder foutmelding aan de gebruiker, met `keepalive: true`): na een gelukte bod-insert `offer_created` met `offer_id: data.id`; na `accept_fixed_shipment` (ook op `/driver`) en `accept_offer` → `matched`; na `transition_shipment_status` → `loaded` / `delivered`. Niet in demo-modus.
-3. **`/verify/[token]`:** toon `auth_id_note` als die gevuld is ("ID-controle").
+- [x] **1. `/admin`:** lijst uit `GET /api/admin/transporters` met filter `pending`/`verified`/`all` en 1-klik (de)verifiëren. Bij `403 admin_only` een "Geen toegang"-scherm; menulink (`Beheer`) in `AppShell.tsx` verschijnt alleen als `GET /api/admin/transporters?limit=1` `200` geeft.
+- [x] **2. Notificaties aangesloten** (`notifyShipmentEvent` met `keepalive: true`, fire-and-forget, niet in demo-modus): na bod-insert `offer_created` (`offer_id`), na `accept_fixed_shipment` (`/shipments/[id]` én `/driver`) en `accept_offer` → `matched`, en na `transition_shipment_status` → `loaded` / `delivered`.
+- [x] **3. `/verify/[token]`:** toont `auth_id_note` als die gevuld is (`"ID-controle"` / `"Ausweisprüfung"` / `"ID verification"`).
 
 ### Fase 6: Livegang
 
@@ -138,12 +138,9 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 - [x] **0a. Digitale CMR = "Binnenkort".** `rpc("digital_cmr_enabled")` opgehaald op `/shipments/[id]` en `/documents`: bij `false` of fout tonen alle CMR-ingangen `"Binnenkort"` en bij klik `"Digitale CMR komt in een latere update. Gebruik voor deze rit een papieren CMR."` zonder API-aanroep; `canConfirmLoaded` / `canConfirmDelivered` vereisen alleen status + 6 foto's; teksten aangepast in `/login`, `layout.tsx`, `manifest.ts` en `/profile`. Bestaande CMR-code en bestaande CMR's blijven intact bij `true`.
 - [x] **0b. Volmacht uploaden (PDF)** op `/shipments/[id]` voor de dealer bij `matched` naast *"Afhaalmachtiging maken"* (`POST /api/documents/authorization/upload`, alleen PDF ≤ 4 MB, verplicht vinkje *"Dit bestand bevat geen kopie van een identiteitsbewijs of BSN"* → `no_id_copy=true`). Bij `source === "uploaded"` tonen `/shipments/[id]` en `/documents` de `original_filename` zonder A4-preview en zonder QR-link, met directe PDF-weergave/download via `/api/documents/[id]/download` voor dealer én transporteur.
 - [x] **1. Open ritten via `rpc("get_open_shipments")` (0009 gedeblokkeerd!).** Aangesloten op `/driver` (fallback), `/shipments` (eigen ritten + RPC ontdubbeld op `id`) en `/shipments/[id]` (fallback op `p_shipment_id` met plaats/land + *"Volledige gegevens na de match"*, herlaadt volledig na `accept_fixed_shipment`). Niet-geverifieerde transporteurs zien *"Uw account wordt gecontroleerd. Daarna ziet u open ritten."*
-- [ ] **2. Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen alleen nog als `isSupabaseConfigured()` `false` is:
-   - `/map`: 0 chauffeurs → lege staat "Geen chauffeurs in dit gebied"; ook de beginwaarde `useState(DEMO_DRIVERS)`.
-   - `/shipments`, `/shipments/[id]`, `/documents`, `/driver`, `/profile`: bij een fout een foutmelding, onbekende rit → "Rit niet gevonden".
-   - `/shipments/new`: zonder sessie naar `/login`, niet stil een demorit opslaan.
-- [ ] **3. `/admin`** en **4. notificaties aansluiten**: zie Fase 5, taken 1 en 2.
-- [ ] **5. Foto vervangen** (tot de status verandert, of tot de CMR getekend is) in `SixPhotoChecklist`: knop "Opnieuw maken" bij een gevuld verplicht slot. Eerst uploaden naar een nieuw pad (`photoPath(...)`), dan `replace_shipment_photo`. Verbergen zodra voor die fase iemand de CMR heeft getekend. Fouttekst "locked" → "Foto staat vast: de CMR is al ondertekend."
+- [x] **2. Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen beperkt tot `isSupabaseConfigured() === false`: `/map` start leeg en toont `"Geen chauffeurs in dit gebied"` bij 0 resultaten + foutmelding bij fout; `/shipments`, `/shipments/[id]`, `/documents`, `/driver` en `/profile` tonen nette foutmeldingen (`"Rit niet gevonden"` op onbekende rit); `/shipments/new` stuurt zonder sessie direct naar `/login?next=/shipments/new`.
+- [x] **3. `/admin`** (`src/app/admin/page.tsx` + conditionele menulink in `AppShell.tsx`) en **4. notificaties** (`src/components/lib/notify-shipment.ts`) + `auth_id_note` op `/verify/[token]`.
+- [x] **5. Foto vervangen (`replace_shipment_photo`)** in `SixPhotoChecklist.tsx`: knop `"Opnieuw maken"` bij gevulde verplichte slots (uploadt eerst naar nieuw `photoPath(...)`, roept daarna `replace_shipment_photo` aan); verborgen zodra de status verder is of een CMR-handtekening voor die fase is gezet; fouttekst `locked` → `"Foto staat vast: de CMR is al ondertekend."`.
 - [ ] **6. Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
 - [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 

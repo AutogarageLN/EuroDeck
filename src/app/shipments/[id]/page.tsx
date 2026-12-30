@@ -21,6 +21,7 @@ import {
   DEMO_SHIPMENTS,
 } from "@/components/lib/demo-data";
 import { formatLicensePlate } from "@/components/lib/format-plate";
+import { notifyShipmentEvent } from "@/components/lib/notify-shipment";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -437,6 +438,7 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
+      notifyShipmentEvent(shipment.id, { event: "matched" });
       await loadData();
       setAvisoAutoOpen(true);
       setFeedback({ type: "success", text: "Rit geaccepteerd. U kunt nu direct een aviso versturen." });
@@ -495,7 +497,13 @@ export default function ShipmentDetailPage() {
         .select("*")
         .single();
       if (error) throw error;
-      if (data) setOffers((prev) => [data, ...prev]);
+      if (data) {
+        setOffers((prev) => [data, ...prev]);
+        notifyShipmentEvent(shipment.id, {
+          event: "offer_created",
+          offer_id: data.id,
+        });
+      }
       setBidPrice("");
       setBidMessage("");
       setFeedback({ type: "success", text: `Bod van €${price} geplaatst.` });
@@ -545,6 +553,7 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
+      notifyShipmentEvent(shipment.id, { event: "matched" });
       await loadData();
       setAvisoAutoOpen(true);
       setFeedback({
@@ -590,6 +599,9 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
+      if (newStatus === "loaded" || newStatus === "delivered") {
+        notifyShipmentEvent(shipment.id, { event: newStatus });
+      }
       if (newStatus === "loaded") {
         setActivePhase("dropoff");
         setActiveSignerRole("consignee");
@@ -1719,6 +1731,15 @@ export default function ShipmentDetailPage() {
             phase={activePhase}
             photos={photos}
             disabled={shipment.status === "delivered"}
+            canReplace={
+              activePhase === "pickup"
+                ? shipment.status === "matched" &&
+                  !latestCmr?.pickup_sender_signature_path &&
+                  !latestCmr?.pickup_carrier_signature_path &&
+                  !latestCmr?.dropoff_consignee_signature_path
+                : shipment.status === "loaded" &&
+                  !latestCmr?.dropoff_consignee_signature_path
+            }
             isDemoMode={isDemoMode}
             onPhotoUploaded={(p) =>
               setPhotos((prev) => [

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -8,12 +9,16 @@ import {
   LogOut,
   MapPin,
   Moon,
+  ShieldCheck,
   Sun,
   Truck,
   User,
 } from "lucide-react";
 import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
-import { getSupabaseBrowserClient } from "@/components/lib/supabase-browser";
+import {
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/components/lib/supabase-browser";
 import { useTheme } from "@/components/theme/ThemeProvider";
 
 const PRIMARY_NAV = [
@@ -31,6 +36,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isStandalone =
     pathname?.startsWith("/login") || pathname?.startsWith("/verify");
   const isEdgeToEdge = pathname === "/map";
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (isStandalone || !isSupabaseConfigured()) {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/transporters?limit=1", {
+          cache: "no-store",
+        });
+        if (!cancelled) setIsAdmin(res.status === 200);
+      } catch {
+        if (!cancelled) setIsAdmin(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isStandalone]);
 
   const handleSignOut = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -96,8 +123,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </nav>
         </div>
 
-        {/* Bottom Utility Section: Profile, Theme Toggle, Sign Out */}
+        {/* Bottom Utility Section: Admin (if allowed), Profile, Theme Toggle, Sign Out */}
         <div className="border-t border-[var(--border-subtle)] p-2.5 space-y-1">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className={`flex h-9 items-center gap-2.5 rounded-[8px] px-3 text-[13px] font-medium transition-colors ${
+                pathname === "/admin"
+                  ? "bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]"
+                  : "text-[var(--text-secondary)] border border-transparent hover:bg-[var(--bg-elevated)]/60 hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <ShieldCheck
+                className={`h-4 w-4 shrink-0 ${
+                  pathname === "/admin"
+                    ? "text-[var(--accent-primary)]"
+                    : "text-[var(--text-secondary)]"
+                }`}
+                strokeWidth={1.75}
+              />
+              <span>Beheer</span>
+            </Link>
+          )}
           <Link
             href="/profile"
             className={`flex h-9 items-center gap-2.5 rounded-[8px] px-3 text-[13px] font-medium transition-colors ${
@@ -146,6 +193,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <EuroDeckLogo />
         </Link>
         <div className="flex items-center gap-1.5">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              aria-label="Beheer"
+              className={`flex h-9 w-9 items-center justify-center rounded-[8px] border ${
+                pathname === "/admin"
+                  ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                  : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+              }`}
+            >
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
+            </Link>
+          )}
           <button
             type="button"
             onClick={toggleTheme}

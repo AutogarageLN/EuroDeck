@@ -25,6 +25,8 @@ interface SixPhotoChecklistProps {
   phase: PhotoPhase;
   photos: LocalPhotoItem[];
   disabled?: boolean;
+  /** Whether already-filled required slots may be replaced via replace_shipment_photo */
+  canReplace?: boolean;
   isDemoMode: boolean;
   onPhotoUploaded: (photo: LocalPhotoItem) => void;
 }
@@ -92,6 +94,7 @@ export function SixPhotoChecklist({
   phase,
   photos,
   disabled = false,
+  canReplace = true,
   isDemoMode,
   onPhotoUploaded,
 }: SixPhotoChecklistProps) {
@@ -172,26 +175,50 @@ export function SixPhotoChecklist({
         .upload(storagePath, processedFile, { contentType, upsert: false });
       if (uploadErr) throw uploadErr;
 
-      const { data: inserted, error: insertErr } = await supabase
-        .from("shipment_photos")
-        .insert({
-          shipment_id: shipmentId,
-          uploaded_by: user.id,
-          phase,
-          slot,
-          storage_path: storagePath,
-          note: noteValue,
-          lat: coords?.lat ?? null,
-          lng: coords?.lng ?? null,
-        })
-        .select("*")
-        .single();
-      if (insertErr) throw insertErr;
+      const existingRow = slot !== "extra_damage" ? getSlotPhoto(slot) : undefined;
+      if (existingRow) {
+        const { data: replaced, error: replaceErr } = await supabase.rpc(
+          "replace_shipment_photo",
+          {
+            p_photo_id: existingRow.id,
+            p_storage_path: storagePath,
+            p_note: noteValue ?? existingRow.note ?? null,
+            p_lat: coords?.lat ?? null,
+            p_lng: coords?.lng ?? null,
+          }
+        );
+        if (replaceErr) throw replaceErr;
+        onPhotoUploaded({ ...(replaced as ShipmentPhotoRow), previewUrl });
+      } else {
+        const { data: inserted, error: insertErr } = await supabase
+          .from("shipment_photos")
+          .insert({
+            shipment_id: shipmentId,
+            uploaded_by: user.id,
+            phase,
+            slot,
+            storage_path: storagePath,
+            note: noteValue,
+            lat: coords?.lat ?? null,
+            lng: coords?.lng ?? null,
+          })
+          .select("*")
+          .single();
+        if (insertErr) throw insertErr;
 
-      onPhotoUploaded({ ...(inserted as ShipmentPhotoRow), previewUrl });
+        onPhotoUploaded({ ...(inserted as ShipmentPhotoRow), previewUrl });
+      }
     } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : typeof err === "object" && err !== null && "message" in err
+          ? String((err as { message?: unknown }).message ?? "")
+          : "";
       setUploadError(
-        err instanceof Error ? err.message : "Uploaden van foto mislukt."
+        /locked/i.test(msg)
+          ? "Foto staat vast: de CMR is al ondertekend."
+          : msg || "Uploaden van foto mislukt."
       );
     } finally {
       setUploadingSlot(null);
@@ -316,39 +343,41 @@ export function SixPhotoChecklist({
                 ) : null}
               </div>
 
-              <label
-                className={`mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[12px] font-medium transition-colors ${
-                  disabled
-                    ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] opacity-50"
-                    : existing
-                    ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-                    : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-                }`}
-              >
-                {isUploading ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Uploaden...
-                  </>
-                ) : (
-                  <>
-                    <Camera className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                    {existing ? "Vervangen" : "Foto maken"}
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  disabled={disabled || isUploading}
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    void handleFileChange(slot, f);
-                    e.target.value = "";
-                  }}
-                />
-              </label>
+              {(!existing || canReplace) && (
+                <label
+                  className={`mt-3 flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border text-[12px] font-medium transition-colors ${
+                    disabled
+                      ? "cursor-not-allowed border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] opacity-50"
+                      : existing
+                      ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                      : "border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                  }`}
+                >
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Uploaden...
+                    </>
+                  ) : (
+                    <>
+                      <Camera className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                      {existing ? "Opnieuw maken" : "Foto maken"}
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    disabled={disabled || isUploading}
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      void handleFileChange(slot, f);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
             </div>
           );
         })}

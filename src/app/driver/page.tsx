@@ -9,6 +9,7 @@ import {
   haversineKm,
   reverseGeocodeCity,
 } from "@/components/lib/europe-cities";
+import { notifyShipmentEvent } from "@/components/lib/notify-shipment";
 import {
   getMapboxToken,
   getSupabaseBrowserClient,
@@ -66,8 +67,8 @@ export default function DriverPage() {
     text: string;
   } | null>(null);
 
-  const [routeShipments, setRouteShipments] = useState<RouteShipment[]>(
-    DEMO_ROUTE_SHIPMENTS
+  const [routeShipments, setRouteShipments] = useState<RouteShipment[]>(() =>
+    supabaseReady ? [] : DEMO_ROUTE_SHIPMENTS
   );
   const [shipmentsAreDemo, setShipmentsAreDemo] = useState(!supabaseReady);
   const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
@@ -87,7 +88,13 @@ export default function DriverPage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        if (!cancelled) setIsDemoMode(true);
+        if (!cancelled) {
+          setIsDemoMode(false);
+          setFeedback({
+            type: "error",
+            text: "Log opnieuw in om uw beschikbaarheid te beheren.",
+          });
+        }
         return;
       }
 
@@ -353,6 +360,7 @@ export default function DriverPage() {
         p_shipment_id: shipment.id,
       });
       if (error) throw error;
+      notifyShipmentEvent(shipment.id, { event: "matched" });
       setAcceptedIds((prev) => [...prev, shipment.id]);
       setFeedback({
         type: "success",

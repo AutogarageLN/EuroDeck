@@ -32,6 +32,7 @@ const COPY: Record<
       principal: string;
       carrier: string;
       pickup: string;
+      idCheck: string;
       validUntil: string;
       scans: string;
     };
@@ -83,6 +84,7 @@ const COPY: Record<
       principal: "Opdrachtgever",
       carrier: "Vervoerder",
       pickup: "Ophaallocatie",
+      idCheck: "ID-controle",
       validUntil: "Geldig tot",
       scans: "Aantal controles",
     },
@@ -134,6 +136,7 @@ const COPY: Record<
       principal: "Auftraggeber",
       carrier: "Frachtführer",
       pickup: "Abholort",
+      idCheck: "Ausweisprüfung",
       validUntil: "Gültig bis",
       scans: "Prüfungen",
     },
@@ -184,6 +187,7 @@ const COPY: Record<
       principal: "Principal",
       carrier: "Carrier",
       pickup: "Pickup location",
+      idCheck: "ID verification",
       validUntil: "Valid until",
       scans: "Verification count",
     },
@@ -439,6 +443,16 @@ export default function VerifyAuthorizationPage() {
                       .join(", ") || "—"}
                   </span>
                 </div>
+                {data.auth_id_note && (
+                  <div className="flex items-center justify-between gap-3 px-4 py-3">
+                    <span className="text-[var(--text-secondary)]">
+                      {t.fields.idCheck}
+                    </span>
+                    <span className="text-[var(--text-primary)] text-right">
+                      {data.auth_id_note}
+                    </span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-3 px-4 py-3">
                   <span className="text-[var(--text-secondary)]">
                     {t.fields.validUntil}
