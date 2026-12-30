@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Crosshair, Minus, Plus } from "lucide-react";
+import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_ROUTE_SHIPMENTS } from "@/components/lib/demo-data";
 import {
   EUROPE_CITIES,
@@ -85,7 +86,9 @@ export default function DriverPage() {
     () => (supabaseReady ? [] : DEMO_ROUTE_SHIPMENTS)
   );
   const [shipmentsAreDemo, setShipmentsAreDemo] = useState(!supabaseReady);
-  const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
+  const [userIsVerified, setUserIsVerified] = useState<boolean | null>(() =>
+    supabaseReady ? null : true
+  );
   const [loadingShipments, setLoadingShipments] = useState(false);
   const [acceptedIds, setAcceptedIds] = useState<string[]>([]);
 
@@ -320,6 +323,13 @@ export default function DriverPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    if (supabaseReady && !isDemoMode && userIsVerified !== true) {
+      setFeedback({
+        type: "error",
+        text: "Uw account moet eerst door EuroDeck zijn goedgekeurd voordat u op de kaart kunt verschijnen.",
+      });
+      return;
+    }
     if (!currentCoords || !currentLabel.trim()) {
       setFeedback({
         type: "error",
@@ -459,6 +469,13 @@ export default function DriverPage() {
       {/* PWA Add-to-Home-Screen hint (Android prompt / iOS Safari tip) */}
       <PwaInstallBanner />
 
+      {supabaseReady && !isDemoMode && userIsVerified === false && (
+        <VerificationBanner
+          role="transporter"
+          pendingDetail="Daarna kunt u zich op de kaart zetten en open ritten bekijken."
+        />
+      )}
+
       {/* Tabs (>=48px) */}
       <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
         <button
@@ -504,8 +521,9 @@ export default function DriverPage() {
             type="button"
             role="switch"
             aria-checked={isActive}
+            disabled={supabaseReady && !isDemoMode && userIsVerified !== true}
             onClick={() => setIsActive((v) => !v)}
-            className="flex min-h-[72px] w-full items-center justify-between gap-4 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 text-left"
+            className="flex min-h-[72px] w-full items-center justify-between gap-4 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3.5 text-left disabled:cursor-not-allowed disabled:opacity-50"
           >
             <div>
               <div className="flex items-center gap-2 text-[14px] font-semibold text-[var(--text-primary)]">
@@ -770,14 +788,22 @@ export default function DriverPage() {
           </section>
 
           <div className="space-y-1.5">
-            {!canSaveAvailability && (
+            {supabaseReady && !isDemoMode && userIsVerified === false ? (
+              <p className="text-center text-[12px] text-[var(--text-secondary)]">
+                Beschikbaar zodra uw account door EuroDeck is goedgekeurd.
+              </p>
+            ) : !canSaveAvailability ? (
               <p className="text-center text-[12px] text-[var(--text-secondary)]">
                 Kies eerst een vertrekpunt (GPS of stad) om op te slaan.
               </p>
-            )}
+            ) : null}
             <button
               type="submit"
-              disabled={saving || !canSaveAvailability}
+              disabled={
+                saving ||
+                !canSaveAvailability ||
+                (supabaseReady && !isDemoMode && userIsVerified !== true)
+              }
               className="flex min-h-[50px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {saving ? "Bijwerken..." : "Bijwerken op kaart"}

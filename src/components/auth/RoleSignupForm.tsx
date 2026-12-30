@@ -11,7 +11,7 @@ import {
 } from "@/components/lib/supabase-browser";
 import type { UserRole } from "@/components/lib/types";
 import { useTheme } from "@/components/theme/ThemeProvider";
-import { ROLE_HOME, ROLE_LABELS, SIGNUP_PATHS } from "@/lib/roles";
+import { ROLE_LABELS, SIGNUP_PATHS } from "@/lib/roles";
 import {
   PASSWORD_MIN_LENGTH,
   passwordErrorMessage,
@@ -23,11 +23,30 @@ interface RoleSignupFormProps {
   role: UserRole;
 }
 
+const PROOF_STEP_PATH = "/aanmelden/bewijs";
+
+const COUNTRY_OPTIONS = [
+  { code: "NL", label: "Nederland (NL)" },
+  { code: "DE", label: "Duitsland (DE)" },
+  { code: "BE", label: "België (BE)" },
+  { code: "FR", label: "Frankrijk (FR)" },
+  { code: "PL", label: "Polen (PL)" },
+  { code: "LU", label: "Luxemburg (LU)" },
+  { code: "IT", label: "Italië (IT)" },
+  { code: "AT", label: "Oostenrijk (AT)" },
+  { code: "CH", label: "Zwitserland (CH)" },
+  { code: "ES", label: "Spanje (ES)" },
+  { code: "DK", label: "Denemarken (DK)" },
+  { code: "SE", label: "Zweden (SE)" },
+  { code: "CZ", label: "Tsjechië (CZ)" },
+];
+
 const ROLE_COPY: Record<
   UserRole,
   {
     title: string;
     subtitle: string;
+    verificationNote: string;
     companyPlaceholder: string;
     otherPrompt: string;
     otherLinkLabel: string;
@@ -38,6 +57,8 @@ const ROLE_COPY: Record<
     title: "Aanmelden als autobedrijf",
     subtitle:
       "Plaats autotransporten, bekijk beschikbare transporteurs op de kaart en regel afhaalmachtigingen.",
+    verificationNote:
+      "Na het aanmelden uploadt u een bedrijfsbewijs (bijv. KvK-uittreksel). Na goedkeuring door EuroDeck kunt u ritten plaatsen en transporteurs bekijken.",
     companyPlaceholder: "Voorbeeld Automotive B.V.",
     otherPrompt: "Rijdt u zelf voertuigen voor autobedrijven?",
     otherLinkLabel: "Aanmelden als transporteur",
@@ -47,6 +68,8 @@ const ROLE_COPY: Record<
     title: "Aanmelden als transporteur",
     subtitle:
       "Deel uw vrije laadplekken op de kaart en bekijk open ritten van autobedrijven op uw route.",
+    verificationNote:
+      "Uw account wordt eerst door EuroDeck gecontroleerd op basis van uw bedrijfsbewijs. Na goedkeuring ziet u open ritten en autobedrijven op de kaart.",
     companyPlaceholder: "Voorbeeld Autotransport B.V.",
     otherPrompt: "Wilt u voertuigen laten vervoeren als autobedrijf?",
     otherLinkLabel: "Aanmelden als autobedrijf",
@@ -67,6 +90,8 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
   const [companyName, setCompanyName] = useState("");
   const [contactName, setContactName] = useState("");
   const [kvkNumber, setKvkNumber] = useState("");
+  const [vatNumber, setVatNumber] = useState("");
+  const [countryCode, setCountryCode] = useState("NL");
   const [city, setCity] = useState("");
 
   const [loading, setLoading] = useState(false);
@@ -80,7 +105,7 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      router.push(ROLE_HOME[role]);
+      router.push(PROOF_STEP_PATH);
       return;
     }
 
@@ -91,6 +116,8 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
       company_name: companyName,
       contact_name: contactName,
       kvk_number: kvkNumber,
+      vat_number: vatNumber,
+      country_code: countryCode,
       city,
     });
 
@@ -103,10 +130,11 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
 
     setLoading(true);
     try {
+      // Stap 2 van het aanmelden: na bevestigen van het e-mailadres direct door naar /aanmelden/bewijs
       const emailRedirectTo =
         typeof window !== "undefined"
           ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(
-              ROLE_HOME[role]
+              PROOF_STEP_PATH
             )}`
           : undefined;
 
@@ -140,14 +168,12 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
       }
 
       if (data.session) {
-        router.push(ROLE_HOME[role]);
+        router.push(PROOF_STEP_PATH);
         return;
       }
 
       setSuccessMsg(
-        isTransporter
-          ? "Account aangemaakt. Bevestig uw e-mailadres via de link in uw inbox. Daarna controleert EuroDeck uw account voordat open ritten zichtbaar worden."
-          : "Account aangemaakt. Bevestig uw e-mailadres via de link in uw inbox."
+        "Account aangemaakt. Bevestig uw e-mailadres via de link in uw inbox; daarna uploadt u uw bedrijfsbewijs."
       );
     } catch (err) {
       setErrorMsg(
@@ -176,7 +202,6 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
         )}
       </button>
 
-      {/* Ruimere kaart (max-w-[480px]) zodat toekomstige KvK-/btw-velden en bedrijfsbewijs-upload strak passen */}
       <div className="w-full max-w-[480px] space-y-6">
         <div className="flex flex-col items-center text-center">
           <Link href="/login">
@@ -185,14 +210,19 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
         </div>
 
         <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6 space-y-5">
-          {/* Role Header */}
+          {/* Role Header & Step Indicator */}
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
-              <RoleIcon
-                className="h-3.5 w-3.5 text-[var(--accent-primary)]"
-                strokeWidth={1.75}
-              />
-              <span>{ROLE_LABELS[role]}</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)]">
+                <RoleIcon
+                  className="h-3.5 w-3.5 text-[var(--accent-primary)]"
+                  strokeWidth={1.75}
+                />
+                <span>{ROLE_LABELS[role]}</span>
+              </div>
+              <span className="text-[11px] font-medium tabular-nums text-[var(--text-secondary)]">
+                Stap 1 van 2
+              </span>
             </div>
             <h1 className="text-[18px] font-semibold text-[var(--text-primary)]">
               {copy.title}
@@ -202,19 +232,13 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
             </p>
           </div>
 
-          {isTransporter && (
-            <div className="flex items-start gap-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)]">
-              <ShieldCheck
-                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
-                strokeWidth={1.75}
-              />
-              <span>
-                Uw account wordt eerst door EuroDeck gecontroleerd. Na
-                verificatie krijgt u toegang tot open ritten en autobedrijven op
-                de kaart.
-              </span>
-            </div>
-          )}
+          <div className="flex items-start gap-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 py-3 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+            <ShieldCheck
+              className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent-primary)]"
+              strokeWidth={1.75}
+            />
+            <span>{copy.verificationNote}</span>
+          </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Sectie 1: Accountgegevens */}
@@ -263,7 +287,7 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
               </div>
             </div>
 
-            {/* Sectie 2: Bedrijfsgegevens & verificatie (ruimte gereserveerd voor KVK/btw + bedrijfsbewijs) */}
+            {/* Sectie 2: Bedrijfsgegevens */}
             <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
               <h2 className="text-[12px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                 Bedrijfsgegevens
@@ -315,22 +339,59 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
                     htmlFor="signup-kvk"
                     className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
                   >
-                    {isTransporter ? "KvK- of btw-nummer *" : "KvK- of btw-nummer"}
+                    KvK-nummer *
                   </label>
                   <input
                     id="signup-kvk"
                     type="text"
-                    required={supabaseReady && isTransporter}
+                    required={supabaseReady}
                     value={kvkNumber}
                     onChange={(e) => setKvkNumber(e.target.value)}
-                    placeholder="78451230 of NL861234567B01"
+                    placeholder="78451230"
                     className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
                   />
-                  {isTransporter && (
-                    <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
-                      Nodig om uw transportaccount te controleren.
-                    </p>
-                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="signup-vat"
+                    className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+                  >
+                    Btw-nummer *
+                  </label>
+                  <input
+                    id="signup-vat"
+                    type="text"
+                    required={supabaseReady}
+                    value={vatNumber}
+                    onChange={(e) => setVatNumber(e.target.value.toUpperCase())}
+                    placeholder="NL861234567B01"
+                    className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums uppercase text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="signup-country"
+                    className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+                  >
+                    Land *
+                  </label>
+                  <select
+                    id="signup-country"
+                    required={supabaseReady}
+                    value={countryCode}
+                    onChange={(e) => setCountryCode(e.target.value)}
+                    className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  >
+                    {COUNTRY_OPTIONS.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div>
@@ -370,7 +431,7 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
               disabled={loading}
               className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
             >
-              {loading ? "Account aanmaken..." : "Account aanmaken"}
+              {loading ? "Account aanmaken..." : "Verder naar stap 2 (bewijs)"}
             </button>
           </form>
 

@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertTriangle } from "lucide-react";
 import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
+import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_PROFILE } from "@/components/lib/demo-data";
 import {
   getSupabaseBrowserClient,
@@ -27,6 +30,10 @@ const COUNTRY_OPTIONS = [
 export default function ProfilePage() {
   const supabaseReady = isSupabaseConfigured();
   const [profile, setProfile] = useState<Profile>(DEMO_PROFILE);
+  const [savedProfile, setSavedProfile] = useState<Profile | null>(
+    supabaseReady ? null : DEMO_PROFILE
+  );
+  const [confirmReverify, setConfirmReverify] = useState(false);
   const [profileReady, setProfileReady] = useState(!supabaseReady);
   const [isDemoMode, setIsDemoMode] = useState(!supabaseReady);
   const [loading, setLoading] = useState(supabaseReady);
@@ -77,6 +84,7 @@ export default function ProfilePage() {
         if (!cancelled) {
           if (data && !error) {
             setProfile(data as Profile);
+            setSavedProfile(data as Profile);
             setProfileReady(true);
             setIsDemoMode(false);
             if (data.default_signature_path) {
@@ -113,8 +121,22 @@ export default function ProfilePage() {
     };
   }, []);
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Komt overeen met trigger protect_profile_fields() in 0011:
+  // wijzigen van naam, land, ingevuld KvK-nummer of ingevuld btw-nummer zet is_verified weer op false.
+  const willTriggerReverify =
+    !isDemoMode &&
+    savedProfile !== null &&
+    savedProfile.is_verified &&
+    (profile.company_name.trim() !== savedProfile.company_name.trim() ||
+      profile.country_code !== savedProfile.country_code ||
+      ((savedProfile.kvk_number ?? "").trim() !== "" &&
+        (savedProfile.kvk_number ?? "").trim() !==
+          (profile.kvk_number ?? "").trim()) ||
+      ((savedProfile.vat_number ?? "").trim() !== "" &&
+        (savedProfile.vat_number ?? "").trim() !==
+          (profile.vat_number ?? "").trim()));
+
+  const performSaveProfile = async () => {
     setToast(null);
     setSavingProfile(true);
 
@@ -128,24 +150,41 @@ export default function ProfilePage() {
         return;
       }
 
-      const { error } = await supabase
+      const payload = {
+        company_name: profile.company_name.trim(),
+        contact_name: profile.contact_name.trim(),
+        email: profile.email?.trim() || null,
+        phone: profile.phone?.trim() || null,
+        vat_number: profile.vat_number?.trim() || null,
+        kvk_number: profile.kvk_number?.trim() || null,
+        street: profile.street?.trim() || null,
+        postal_code: profile.postal_code?.trim() || null,
+        city: profile.city?.trim() || null,
+        country_code: profile.country_code,
+      };
+
+      const { data: updated, error } = await supabase
         .from("profiles")
-        .update({
-          company_name: profile.company_name.trim(),
-          contact_name: profile.contact_name.trim(),
-          email: profile.email?.trim() || null,
-          phone: profile.phone?.trim() || null,
-          vat_number: profile.vat_number?.trim() || null,
-          kvk_number: profile.kvk_number?.trim() || null,
-          street: profile.street?.trim() || null,
-          postal_code: profile.postal_code?.trim() || null,
-          city: profile.city?.trim() || null,
-          country_code: profile.country_code,
-        })
-        .eq("id", profile.id);
+        .update(payload)
+        .eq("id", profile.id)
+        .select("*")
+        .single();
 
       if (error) throw error;
-      setToast({ type: "success", text: "Profiel opgeslagen." });
+      const nextProfile = (updated as Profile | null) ?? {
+        ...profile,
+        ...payload,
+        is_verified: willTriggerReverify ? false : profile.is_verified,
+      };
+      setProfile(nextProfile);
+      setSavedProfile(nextProfile);
+      setConfirmReverify(false);
+      setToast({
+        type: "success",
+        text: willTriggerReverify
+          ? "Profiel opgeslagen. Uw bedrijf wordt opnieuw gecontroleerd; upload eventueel een nieuw bedrijfsbewijs."
+          : "Profiel opgeslagen.",
+      });
     } catch (err) {
       setToast({
         type: "error",
@@ -154,6 +193,15 @@ export default function ProfilePage() {
     } finally {
       setSavingProfile(false);
     }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (willTriggerReverify && !confirmReverify) {
+      setConfirmReverify(true);
+      return;
+    }
+    await performSaveProfile();
   };
 
   const handleSaveSignature = async (dataUrl: string) => {
@@ -230,15 +278,29 @@ export default function ProfilePage() {
         )}
       </div>
 
+      {!loading && profileReady && !isDemoMode && !profile.is_verified && (
+        <div className="mt-4">
+          <VerificationBanner role={profile.role} />
+        </div>
+      )}
+
       {toast && (
         <div
-          className={`mt-4 rounded-[8px] border px-3.5 py-2.5 text-[13px] ${
+          className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border px-3.5 py-2.5 text-[13px] ${
             toast.type === "success"
               ? "border-[var(--status-available)]/40 bg-[var(--status-available)]/10 text-[var(--status-available)]"
               : "border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 text-[var(--status-danger)]"
           }`}
         >
-          {toast.text}
+          <span>{toast.text}</span>
+          {toast.type === "success" && !isDemoMode && !profile.is_verified && (
+            <Link
+              href="/aanmelden/bewijs"
+              className="font-semibold underline underline-offset-2"
+            >
+              Naar bedrijfsbewijs
+            </Link>
+          )}
         </div>
       )}
 
@@ -414,15 +476,50 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={savingProfile}
-                className="h-10 rounded-[8px] bg-[var(--accent-primary)] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
-              >
-                {savingProfile ? "Opslaan..." : "Gegevens opslaan"}
-              </button>
-            </div>
+            {willTriggerReverify && (
+              <div className="rounded-[8px] border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 p-3.5 text-[12px] leading-relaxed text-[var(--status-warning)] space-y-2.5">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Na deze wijziging controleren we uw bedrijf opnieuw. Tot die
+                    tijd kunt u geen ritten plaatsen of bekijken.
+                  </span>
+                </div>
+                {confirmReverify && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingProfile}
+                      className="inline-flex h-9 items-center rounded-[8px] bg-[var(--accent-primary)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                    >
+                      {savingProfile
+                        ? "Opslaan..."
+                        : "Bevestig en opnieuw laten controleren"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingProfile}
+                      onClick={() => setConfirmReverify(false)}
+                      className="inline-flex h-9 items-center rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--text-primary)]"
+                    >
+                      Annuleren
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {!(willTriggerReverify && confirmReverify) && (
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                  className="h-10 rounded-[8px] bg-[var(--accent-primary)] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                >
+                  {savingProfile ? "Opslaan..." : "Gegevens opslaan"}
+                </button>
+              </div>
+            )}
           </form>
 
           <div className="space-y-4 lg:col-span-5">

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
+import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_DRIVERS } from "@/components/lib/demo-data";
 import {
   getSupabaseBrowserClient,
@@ -135,10 +136,12 @@ export default function MapPage() {
         const resolvedRole: UserRole =
           prof.role === "transporter" ? "transporter" : "dealer";
         const resolvedVerified = Boolean(prof.is_verified);
-        if (resolvedRole === "dealer") {
-          setDriversLoading(true);
-        } else if (resolvedVerified) {
-          setDealersLoading(true);
+        if (resolvedVerified) {
+          if (resolvedRole === "dealer") {
+            setDriversLoading(true);
+          } else {
+            setDealersLoading(true);
+          }
         }
         setUserRole(resolvedRole);
         setUserIsVerified(resolvedVerified);
@@ -156,7 +159,9 @@ export default function MapPage() {
   }, []);
 
   const shouldLoadDrivers =
-    userRole === "dealer" || (userRole === "transporter" && showOtherDrivers);
+    userIsVerified === true &&
+    (userRole === "dealer" ||
+      (userRole === "transporter" && showOtherDrivers));
   const shouldLoadDealers =
     userRole === "transporter" && userIsVerified === true && supabaseReady;
 
@@ -457,11 +462,13 @@ export default function MapPage() {
       ? `${filteredDrivers.length} transporteurs`
       : "Laden...";
 
+  const isUnverifiedAccount = supabaseReady && userIsVerified === false;
   const showDriverList =
-    userRole === "dealer" ||
-    (userRole === "transporter" &&
-      showOtherDrivers &&
-      transporterListTab === "drivers");
+    !isUnverifiedAccount &&
+    (userRole === "dealer" ||
+      (userRole === "transporter" &&
+        showOtherDrivers &&
+        transporterListTab === "drivers"));
 
   return (
     <div className="relative flex h-[calc(100vh-3.25rem-3.75rem)] md:h-screen flex-col md:flex-row overflow-hidden bg-[var(--bg-canvas)]">
@@ -551,31 +558,33 @@ export default function MapPage() {
                     )}
                   </div>
 
-                  {/* Schakelaar: Andere transporteurs tonen (standaard UIT) */}
-                  <div className="flex items-center justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-[12px]">
-                    <span className="text-[var(--text-primary)]">
-                      Andere transporteurs tonen
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={showOtherDrivers}
-                      onClick={toggleOtherDrivers}
-                      className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
-                        showOtherDrivers
-                          ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]"
-                          : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
-                          showOtherDrivers ? "translate-x-4" : "translate-x-0.5"
+                  {/* Schakelaar: Andere transporteurs tonen (standaard UIT, alleen na goedkeuring) */}
+                  {userIsVerified && (
+                    <div className="flex items-center justify-between rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 py-2 text-[12px]">
+                      <span className="text-[var(--text-primary)]">
+                        Andere transporteurs tonen
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={showOtherDrivers}
+                        onClick={toggleOtherDrivers}
+                        className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                          showOtherDrivers
+                            ? "border-[var(--accent-primary)] bg-[var(--accent-primary)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-elevated)]"
                         }`}
-                      />
-                    </button>
-                  </div>
+                      >
+                        <span
+                          className={`inline-block h-3.5 w-3.5 rounded-full bg-white transition-transform ${
+                            showOtherDrivers ? "translate-x-4" : "translate-x-0.5"
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )}
 
-                  {showOtherDrivers && (
+                  {userIsVerified && showOtherDrivers && (
                     <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5 text-[11px] font-medium">
                       <button
                         type="button"
@@ -722,7 +731,19 @@ export default function MapPage() {
 
             {/* List Body */}
             <div className="flex-1 overflow-y-auto">
-              {showDriverList ? (
+              {isUnverifiedAccount ? (
+                <div className="p-4">
+                  <VerificationBanner
+                    role={userRole}
+                    compact
+                    pendingDetail={
+                      userRole === "transporter"
+                        ? "Daarna ziet u autobedrijven met open ritten."
+                        : "Daarna ziet u beschikbare transporteurs op de kaart."
+                    }
+                  />
+                </div>
+              ) : showDriverList ? (
                 /* Transporteurslijst */
                 driversLoading ? (
                   <div className="divide-y divide-[var(--border-subtle)]">

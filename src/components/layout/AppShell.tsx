@@ -99,7 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             .select("role")
             .eq("id", user.id)
             .maybeSingle(),
-          fetch("/api/admin/transporters?limit=1", {
+          fetch("/api/admin/companies?limit=1", {
             cache: "no-store",
           }).catch(() => null),
         ]);
