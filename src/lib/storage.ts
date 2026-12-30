@@ -4,6 +4,7 @@
  *   shipment-photos: {shipment_id}/{phase}/{slot}_{uuid}.jpg
  *   signatures:      {shipment_id}/{phase}_{doc_type}_{role}.png  |  defaults/{user_id}.png
  *   transport-docs:  {shipment_id}/{doc_type}_{doc_number}.pdf
+ *   company-docs:    {user_id}/{uuid}.{pdf|jpg|png}  (geen policies: alleen de admin-client)
  *
  * Geef een client mee: de gebruikersclient (RLS/storage-policies gelden) of, alleen na
  * eigen autorisatiecheck, de admin-client (transport-docs heeft geen client-insert-policy).
@@ -15,6 +16,7 @@ export const BUCKETS = {
   photos: "shipment-photos",
   signatures: "signatures",
   docs: "transport-docs",
+  company: "company-docs",
 } as const;
 export type BucketName = (typeof BUCKETS)[keyof typeof BUCKETS];
 

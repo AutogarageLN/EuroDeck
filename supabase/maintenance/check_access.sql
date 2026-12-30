@@ -14,7 +14,7 @@ SELECT * FROM (
   FROM pg_class c
   WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
     AND c.relname NOT IN ('profiles', 'driver_availability', 'shipments', 'shipment_offers', 'shipment_photos',
-                          'transport_documents', 'locations', 'shipment_avisos', 'shipment_notifications')
+                          'transport_documents', 'locations', 'shipment_avisos', 'shipment_notifications', 'company_documents')
     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
 
   UNION ALL
