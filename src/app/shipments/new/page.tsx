@@ -6,7 +6,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Loader2, Search } from "lucide-react";
 import { DEMO_SHIPMENTS } from "@/components/lib/demo-data";
 import { EUROPE_CITIES } from "@/components/lib/europe-cities";
-import { getSupabaseBrowserClient } from "@/components/lib/supabase-browser";
+import {
+  getMapboxToken,
+  getSupabaseBrowserClient,
+} from "@/components/lib/supabase-browser";
 import type { PricingMode, ShipmentRow } from "@/components/lib/types";
 import {
   AddressAutocomplete,
@@ -48,11 +51,15 @@ interface RdwApiResponse {
   first_registration?: string | null;
 }
 
-function resolveInitialCity(
-  label: string,
-  fallback: { city: string; country: string; lat: number; lng: number }
-) {
-  if (!label) return fallback;
+function resolveInitialCity(label: string): {
+  city: string;
+  country: string;
+  lat: number | null;
+  lng: number | null;
+} {
+  if (!label) {
+    return { city: "", country: "NL", lat: null, lng: null };
+  }
   const cityName = label.split(",")[0].trim().toLowerCase();
   const match = EUROPE_CITIES.find((c) => c.city.toLowerCase() === cityName);
   if (match) {
@@ -63,7 +70,51 @@ function resolveInitialCity(
       lng: match.lng,
     };
   }
-  return { ...fallback, city: label.split(",")[0].trim() };
+  return {
+    city: label.split(",")[0].trim(),
+    country: "NL",
+    lat: null,
+    lng: null,
+  };
+}
+
+async function resolveCoordsForAddress(
+  addr: AddressValue
+): Promise<{ lat: number; lng: number } | null> {
+  if (addr.lat != null && addr.lng != null) {
+    return { lat: addr.lat, lng: addr.lng };
+  }
+  const cityLower = addr.city.trim().toLowerCase();
+  if (cityLower) {
+    const preset = EUROPE_CITIES.find(
+      (c) => c.city.toLowerCase() === cityLower
+    );
+    if (preset) return { lat: preset.lat, lng: preset.lng };
+  }
+  const token = getMapboxToken();
+  const q = [addr.address, addr.postal_code, addr.city, addr.country]
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join(", ");
+  if (token && q.length >= 3) {
+    try {
+      const res = await fetch(
+        `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(
+          q
+        )}.json?limit=1&access_token=${encodeURIComponent(token)}`
+      );
+      if (res.ok) {
+        const data = (await res.json()) as {
+          features?: Array<{ center: [number, number] }>;
+        };
+        const center = data.features?.[0]?.center;
+        if (center) return { lat: center[1], lng: center[0] };
+      }
+    } catch {
+      // ignore geocoding network errors
+    }
+  }
+  return null;
 }
 
 function NewShipmentFormContent() {
@@ -72,18 +123,8 @@ function NewShipmentFormContent() {
   const preFrom = searchParams.get("from") ?? "";
   const preTo = searchParams.get("to") ?? "";
 
-  const initialPickupCity = resolveInitialCity(preFrom, {
-    city: "Düsseldorf",
-    country: "DE",
-    lat: 51.2277,
-    lng: 6.7735,
-  });
-  const initialDropoffCity = resolveInitialCity(preTo, {
-    city: "Eindhoven",
-    country: "NL",
-    lat: 51.4416,
-    lng: 5.4697,
-  });
+  const initialPickupCity = resolveInitialCity(preFrom);
+  const initialDropoffCity = resolveInitialCity(preTo);
 
   const [vehicleCountry, setVehicleCountry] = useState("NL");
   const [licensePlate, setLicensePlate] = useState("");
@@ -139,7 +180,7 @@ function NewShipmentFormContent() {
   const [dropoffWindowEnd, setDropoffWindowEnd] = useState("");
 
   const [pricingMode, setPricingMode] = useState<PricingMode>("fixed");
-  const [targetPriceEur, setTargetPriceEur] = useState("295");
+  const [targetPriceEur, setTargetPriceEur] = useState("");
   const [senderInstructions, setSenderInstructions] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
@@ -242,6 +283,27 @@ function NewShipmentFormContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    setSubmitting(true);
+
+    const [pickupCoords, dropoffCoords] = await Promise.all([
+      resolveCoordsForAddress(pickup),
+      resolveCoordsForAddress(dropoff),
+    ]);
+
+    if (!pickupCoords) {
+      setSubmitting(false);
+      setErrorMsg(
+        "Kies een ophaallocatie via de zoekbalk of een bekende plaats zodat de coördinaten bekend zijn."
+      );
+      return;
+    }
+    if (!dropoffCoords) {
+      setSubmitting(false);
+      setErrorMsg(
+        "Kies een afleverlocatie via de zoekbalk of een bekende plaats zodat de coördinaten bekend zijn."
+      );
+      return;
+    }
 
     const parsed = shipmentCreateSchema.safeParse({
       vehicle_country: vehicleCountry,
@@ -267,8 +329,8 @@ function NewShipmentFormContent() {
         contact_name: pickup.contact_name.trim() || undefined,
         contact_phone: pickup.contact_phone.trim() || undefined,
         contact_email: pickup.contact_email?.trim() || undefined,
-        lat: pickup.lat,
-        lng: pickup.lng,
+        lat: pickupCoords.lat,
+        lng: pickupCoords.lng,
       },
       pickup_window_start: toIsoOrUndefined(pickupWindowStart),
       pickup_window_end: toIsoOrUndefined(pickupWindowEnd),
@@ -280,8 +342,8 @@ function NewShipmentFormContent() {
         country: dropoff.country,
         contact_name: dropoff.contact_name.trim() || undefined,
         contact_phone: dropoff.contact_phone.trim() || undefined,
-        lat: dropoff.lat,
-        lng: dropoff.lng,
+        lat: dropoffCoords.lat,
+        lng: dropoffCoords.lng,
       },
       dropoff_window_end: toIsoOrUndefined(dropoffWindowEnd),
       pricing_mode: pricingMode,
@@ -292,6 +354,7 @@ function NewShipmentFormContent() {
     });
 
     if (!parsed.success) {
+      setSubmitting(false);
       setErrorMsg(
         parsed.error.issues[0]?.message ?? "Controleer de verplichte velden."
       );
@@ -299,7 +362,6 @@ function NewShipmentFormContent() {
     }
 
     const v = parsed.data;
-    setSubmitting(true);
 
     try {
       const supabase = getSupabaseBrowserClient();

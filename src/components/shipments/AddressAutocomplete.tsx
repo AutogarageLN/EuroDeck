@@ -16,8 +16,8 @@ export interface AddressValue {
   contact_name: string;
   contact_phone: string;
   contact_email?: string;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
 }
 
 interface MapboxFeature {
@@ -178,8 +178,8 @@ export function AddressAutocomplete({
     const cityMatch = EUROPE_CITIES.find(
       (c) => c.city.toLowerCase() === loc.city.toLowerCase()
     );
-    const lat = loc.lat ?? cityMatch?.lat ?? value.lat;
-    const lng = loc.lng ?? cityMatch?.lng ?? value.lng;
+    const lat = loc.lat ?? cityMatch?.lat ?? value.lat ?? null;
+    const lng = loc.lng ?? cityMatch?.lng ?? value.lng ?? null;
 
     setSelectedLoc(loc);
     setLocQuery(loc.name);
@@ -271,8 +271,9 @@ export function AddressAutocomplete({
           postal_code: value.postal_code.trim() || undefined,
           city: value.city.trim(),
           country_code: value.country,
-          lat: value.lat,
-          lng: value.lng,
+          ...(value.lat != null && value.lng != null
+            ? { lat: value.lat, lng: value.lng }
+            : {}),
           aviso_email: value.contact_email?.trim() || undefined,
         }),
       });
@@ -315,7 +316,9 @@ export function AddressAutocomplete({
           {title}
         </h2>
         <span className="text-[11px] tabular-nums text-[var(--text-secondary)]">
-          {value.lat.toFixed(2)}, {value.lng.toFixed(2)}
+          {value.lat != null && value.lng != null
+            ? `${value.lat.toFixed(2)}, ${value.lng.toFixed(2)}`
+            : "Locatie kiezen"}
         </span>
       </div>
 
