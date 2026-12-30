@@ -174,7 +174,9 @@ Besluiten Léon: aparte aanmeldroute per rol, geen opties van de andere rol, en 
 
 Backend is klaar (SQL lokaal getest op PostgreSQL 16 + PostGIS, niet op de live Supabase):
 - **Migratie `0010_open_dealer_map.sql`:** RPC `get_open_dealers()` (geen argumenten) → `OpenDealer[]` (`src/types/database.ts`): `pin_id, company_name|null, pickup_city, pickup_country, pickup_lat, pickup_lng, open_count, shipment_ids[], latest_created_at`. Eén rij per autobedrijf per ophaalplaats, punt afgerond op 0,1 graad. Autobedrijven en niet-geverifieerde transporteurs krijgen `[]`. `shipment_ids` zijn dezelfde ID's als in `get_open_shipments()`.
-- **`src/lib/roles.ts`:** `SIGNUP_PATHS`, `ROLE_LABELS`, `ROLE_HOME`, `canOpenPage(role, pathname)`, `requiredRoleForPage(pathname)` en `SUBSCRIPTION_PRICES` per rol (nog geen betaling, **nog niet tonen**).
+- **`src/lib/roles.ts`:** `SIGNUP_PATHS`, `ROLE_LABELS`, `ROLE_HOME`, `canOpenPage(role, pathname)`, `requiredRoleForPage(pathname)` en `SUBSCRIPTION_PRICES` per rol (nog geen betaling).
+  - **Prijzen (besluit Léon 30-12), excl. btw, geen commissie:** autobedrijf € 99 per maand of € 1.068 per jaar (€ 89 per maand); transporteur € 39 per maand of € 420 per jaar (€ 35 per maand). Velden: `monthly_eur` en `yearly_eur` (vervangen `regular_eur`/`current_eur`). `SUBSCRIPTION_TRIAL_DAYS` = 30 dagen gratis, voor beide rollen.
+  - **Voor Antigravity:** haal bedragen altijd uit deze constanten en zet er "excl. btw" bij. De app kan nog niet afrekenen en houdt de proefperiode nog niet bij. Een homepage met prijzen is voorgesteld maar nog niet door Léon goedgekeurd: `/` verwijst nu door naar `/map`.
 - **Middleware:** `/driver` is alleen voor transporteurs, `/shipments/new` alleen voor autobedrijven. De andere rol gaat naar de eigen startpagina.
 - **`@/lib/validation`:** `signupSchema` en `signupMetadata(input)` (voor `options.data` van `signUp`). KvK/btw is verplicht (zie taak 25 voor de uitbreiding).
 
