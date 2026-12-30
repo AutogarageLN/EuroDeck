@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0, 0a, 0b, 1, 2, 3, 4, 5, 7) afgerond** (op branch `feat/ui-fase6-deel2`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
-- **Laatste update door:** Antigravity (Frontend Lead — Fase 6 deel 2: taken 2 t/m 5 + Fase 5 UI)
-- **Actieve branches:** `main`, `feat/ui-fase6`, `feat/ui-fase6-deel2`
+- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0 t/m 5, 7 t/m 19) afgerond** (taak 19 op nieuwe branch `feat/ui-fase6-deel4`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
+- **Laatste update door:** Antigravity (Frontend Lead — Taak 19: `AddressAutocomplete` verouderde coördinaten gewist)
+- **Actieve branches:** `main`, `feat/ui-fase6-deel4`
 
 ---
 
@@ -171,8 +171,8 @@ Taken 2 t/m 5 en 8 t/m 15 gecontroleerd en akkoord. Vervolgpunten afgerond op ni
 - [x] **18. `/shipments/new`:** begint met een lege prijs (`""`) en lege ophaal- en afleverplaats (`city: ""`, `lat/lng: null`, tenzij `?from`/`?to` meegegeven is vanaf `/map`). Bij verzenden worden coördinaten automatisch aangevuld via plaats/Mapbox of volgt een nette foutmelding.
 
 #### Controle van `feat/ui-fase6-deel3` (Claude, 30-12)
-Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vanaf `main`:
-- [ ] **19. `AddressAutocomplete`:** wie na een gekozen locatie de straat, postcode, plaats of het land met de hand wijzigt, houdt de oude coördinaten. De rit staat dan op de verkeerde plek en transporteurs vinden hem niet langs hun route. Zet bij zo'n wijziging `lat`, `lng` en `location_id` op `null`; `/shipments/new` zoekt de coördinaten bij verzenden al opnieuw op. Zelfde bij een locatie zonder eigen coördinaten: niet terugvallen op de vorige (`value.lat`).
+Taken 16 t/m 18 gecontroleerd en akkoord. Vervolgpunt afgerond op nieuwe branch `feat/ui-fase6-deel4` vanaf `main`:
+- [x] **19. `AddressAutocomplete`:** handmatige wijziging van straat, postcode, plaats of land wist nu direct `lat`, `lng`, `location_id` en eventuele gekoppelde cataloguslocatie (`selectedLoc`), zodat `/shipments/new` bij verzenden de juiste coördinaten opnieuw opzoekt. Ook `applyCatalogLocation` valt niet langer terug op `value.lat`/`value.lng` wanneer een locatie geen eigen coördinaten heeft, en `applyMapboxFeature`/`applyCityPreset` koppelen een eventueel eerder gekozen cataloguslocatie los (`location_id: null`).
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
