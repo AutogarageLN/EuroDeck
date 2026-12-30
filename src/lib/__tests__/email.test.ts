@@ -31,7 +31,7 @@ describe("sendEmail", () => {
 
   it("stuurt de PDF base64 als bijlage naar Resend", async () => {
     vi.stubEnv("RESEND_API_KEY", "re_test");
-    vi.stubEnv("RESEND_FROM_EMAIL", "noreply@eurodeck.eu");
+    vi.stubEnv("RESEND_FROM_EMAIL", "noreply@eurodeck.com");
     const f = vi.fn(async () => new Response(JSON.stringify({ id: "email_123" }), { status: 200 }));
     const r = await sendEmail(
       { to: ["a@b.nl"], subject: "s", html: "h", text: "t", attachment: { filename: "x.pdf", content: new Uint8Array([37, 80, 68, 70]) }, replyTo: "me@x.nl" },
@@ -41,7 +41,7 @@ describe("sendEmail", () => {
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("https://api.resend.com/emails");
     const body = JSON.parse(init.body as string);
-    expect(body.from).toBe("EuroDeck <noreply@eurodeck.eu>");
+    expect(body.from).toBe("EuroDeck <noreply@eurodeck.com>");
     expect(body.reply_to).toBe("me@x.nl");
     expect(body.attachments[0]).toEqual({ filename: "x.pdf", content: "JVBERg==" });
   });
