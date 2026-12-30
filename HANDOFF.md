@@ -224,7 +224,7 @@ Verzoek Léon: een transporteur typt zijn vertrekpunt vrij in, laadt zelf een ad
 - **`@/lib/locations/geocode`** (browser): `searchPlaces(tekst, token, signal)`, `geocodeAddress(adres of tekst, token)`, `roundForMap(punt)`, `parseGeographyPoint(kolomwaarde)`.
 - **`@/lib/validation`**: `tripDatesSchema`, `availabilityExpiresAt({ hours, departure_date, arrival_date })`.
 
-Taken Antigravity (op een nieuwe branch vanaf `main`; 30, 32 en 33 pas live zetten nadat 0012 en 0013 gedraaid zijn):
+Taken Antigravity (op een nieuwe branch vanaf `main`; 0012 en 0013 staan live, dus alles kan meteen gebruikt worden):
 - [ ] **30. `/driver`: vertrekpunt en bestemming vrij intypbaar.** Vervang beide `<select>`-lijsten door een tekstveld met suggesties: eerst `GET /api/locations?q=` (leeg veld = laatst gebruikte adressen), daaronder `searchPlaces` (debounce ±250 ms, vorige aanvraag afbreken). Een getypte tekst zonder keuze bij opslaan oplossen met `geocodeAddress`; niets gevonden = `"Dit adres is niet gevonden. Controleer de schrijfwijze."`. Zonder Mapbox-token of bij een fout: `EUROPE_CITIES` als suggesties.
   - Een adresboekregel met `lat: null` bij de keuze oplossen met `geocodeAddress(regel, token)`. Sla dat punt niet op in het adresboek (voorwaarden Mapbox).
   - **Privacy:** `current_label` en `destination_label` staan op de kaart voor autobedrijven. Schrijf daar **alleen** `mapLabel` (`"Venlo, NL"`) in, nooit straat of bedrijfsnaam, en gebruik voor getypte en gekozen adressen `roundForMap(punt)` als locatie. Anders ziet het ene autobedrijf bij welk ander autobedrijf een transporteur laadt. Het volledige adres blijft alleen in het formulier en het adresboek.
@@ -244,7 +244,7 @@ Taken Antigravity (op een nieuwe branch vanaf `main`; 30, 32 en 33 pas live zett
 7. [ ] Optioneel, bij eigen SMTP: laat de link in het mailsjabloon "Reset password" wijzen naar `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery`. Dan werkt de herstellink ook op een ander apparaat.
 8. [x] `0010_open_dealer_map.sql` staat live (30-12). Verifieer nooit een autobedrijf dat zich als transporteur aanmeldt: een geverifieerd account ziet bedrijfsnaam en ophaalplaats van open ritten.
 9. [x] `0011` en `CRON_SECRET` staan live (30-12). Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
-10. [ ] `0012_address_book.sql` en `0013_availability_dates.sql` draaien in de Supabase SQL Editor (in die volgorde).
+10. [x] `0012_address_book.sql` en `0013_availability_dates.sql` staan live (30-12).
 
 ---
 
