@@ -182,7 +182,7 @@ export default function ShipmentDetailPage() {
 
   const [authOpen, setAuthOpen] = useState(false);
   const [authLang, setAuthLang] = useState<DocLang>("nl");
-  const [authTruckPlate, setAuthTruckPlate] = useState("V-123-AB");
+  const [authTruckPlate, setAuthTruckPlate] = useState("");
   const [authDriverName, setAuthDriverName] = useState("");
   const [authIdNote, setAuthIdNote] = useState("ID ter plaatse gecontroleerd");
 
@@ -1543,6 +1543,7 @@ export default function ShipmentDetailPage() {
                     onChange={(e) =>
                       setAuthTruckPlate(e.target.value.toUpperCase())
                     }
+                    placeholder="V-123-AB"
                     className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold tabular-nums uppercase text-[var(--text-primary)]"
                   />
                 </div>

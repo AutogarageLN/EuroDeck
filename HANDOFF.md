@@ -144,11 +144,11 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 - [ ] **6. Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
 - [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 
-**Extra punten uit de controle van taak 0–1 (Claude, 30-12).** De nummering hierboven blijft gelijk. Neem deze mee op `feat/ui-fase6-deel2`:
-- [ ] **8. `/shipments/[id]`:** begin met een leeg kenteken van de oprijwagen (`authTruckPlate` staat nu op `"V-123-AB"`). Anders komt een verzonnen kenteken op een echte volmacht.
-- [ ] **9. `/driver`:** begin met een lege lijst als Supabase is ingesteld. `routeShipments` start nu met `DEMO_ROUTE_SHIPMENTS` terwijl `shipmentsAreDemo` `false` is, dus nepritten staan er even alsof ze echt zijn.
-- [ ] **10. `/documents`:** haal het iframe bij een geüploade volmacht weg en houd de knop "PDF openen". `/api/documents/[id]/download` stuurt het bestand als bijlage, dus het iframe toont niets en start een download.
-- [ ] **11. `/verify/[token]`:** toon `auth_id_note` als die gevuld is ("ID-controle"). Zie Fase 5, taak 3.
+**Extra punten uit de controle van taak 0–1 (Claude, 30-12).** De nummering hierboven blijft gelijk. Afgerond op `feat/ui-fase6-deel2`:
+- [x] **8. `/shipments/[id]`:** `authTruckPlate` begint nu leeg (`""`) met placeholder `"V-123-AB"`, zodat nooit een verzonnen kenteken op een echte volmacht komt.
+- [x] **9. `/driver`:** `routeShipments` begint met `[]` wanneer `isSupabaseConfigured()` `true` is (geen korte flash van nepritten meer).
+- [x] **10. `/documents`:** iframe bij geüploade volmachten (`source === "uploaded"`) verwijderd; toont nu een strakke kaart met bestandsnaam + knop **"PDF openen"** via `/api/documents/[id]/download`.
+- [x] **11. `/verify/[token]`:** toont `auth_id_note` als die gevuld is (`"ID-controle"` / `"Ausweisprüfung"` / `"ID verification"`).
 
 **Werkwijze Antigravity:** werk op `feat/ui-fase6-deel2` en push niet direct naar `main`. Meld in dit bestand wat af is. Claude controleert de branch vóór de merge. Nieuwe opdrachten van Claude staan voortaan in dit bestand, dus haal bij de start de laatste versie op.
 
