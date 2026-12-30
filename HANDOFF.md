@@ -211,6 +211,28 @@ Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lok
 Open voor Antigravity (niet dringend):
 - [ ] **29. `/map`, transporteur:** vraagt 500 open ritten op, maar `get_open_shipments` geeft er maximaal 200. Boven de 200 kan een autobedrijf ten onrechte `"Geen open ritten meer gevonden"` tonen. Haal bij een klik de ontbrekende ritten op met `p_shipment_id`.
 
+#### Vrije adresinvoer, adresboek en ritdatums op `/driver` (Claude, 30-12)
+Verzoek Léon: een transporteur typt zijn vertrekpunt vrij in, laadt zelf een adresboek in, nieuwe adressen blijven bewaard, en hij kan een vertrek- en/of aankomstdatum invullen. Backend is klaar en getest op een lokale PostgreSQL 16 + PostGIS + PostgREST; **niet** op de live Supabase en niet tegen de echte Mapbox.
+
+- **Migratie `0012_address_book.sql`:** het adresboek is de bestaande tabel `locations` met `owner_id` = gebruiker, dus privé per account (RLS uit 0005). `search_locations` zoekt nu ook op straat en op losse woorden, met eigen adressen bovenaan (laatst gebruikt eerst). Straat mag leeg zijn (alleen een plaats).
+- **Migratie `0013_availability_dates.sql`:** `driver_availability.departure_date` en `arrival_date` (`DATE`, los in te vullen, aankomst niet vóór vertrek). `get_live_drivers` geeft beide terug.
+- **`GET /api/locations/own?limit=&offset=`** → `{ entries: AddressBookEntry[], total }`.
+- **`POST /api/locations/import`** body `{ entries }` (max 1000) → `{ inserted, skipped }` · `400` (niets opgeslagen) · `409 address_book_full`.
+- **`POST /api/locations/remember`** body `{ name?, address?, postal_code?, city, country_code }` → `{ location_id, created }`. Bestaat het adres al, dan komt het bovenaan.
+- **`PATCH /api/locations/[id]`** (`name, address, postal_code, city, country_code, notes`, alleen wat wijzigt) en **`DELETE /api/locations/[id]`** → `{ location_id }` · `403 not_found_or_forbidden`.
+- **`@/lib/locations/import-file`** (browser): `parseAddressFile(file, defaultCountry)` → `{ entries, errors: [{ row, message }], countryAssumed }`, gooit `AddressImportError` met toonbare tekst. Leest `.xlsx` en `.csv`. Ook `ADDRESS_IMPORT_ACCEPT` en `ADDRESS_TEMPLATE_CSV`.
+- **`@/lib/locations/geocode`** (browser): `searchPlaces(tekst, token, signal)`, `geocodeAddress(adres of tekst, token)`, `roundForMap(punt)`, `parseGeographyPoint(kolomwaarde)`.
+- **`@/lib/validation`**: `tripDatesSchema`, `availabilityExpiresAt({ hours, departure_date, arrival_date })`.
+
+Taken Antigravity (op een nieuwe branch vanaf `main`; 30, 32 en 33 pas live zetten nadat 0012 en 0013 gedraaid zijn):
+- [ ] **30. `/driver`: vertrekpunt en bestemming vrij intypbaar.** Vervang beide `<select>`-lijsten door een tekstveld met suggesties: eerst `GET /api/locations?q=` (leeg veld = laatst gebruikte adressen), daaronder `searchPlaces` (debounce ±250 ms, vorige aanvraag afbreken). Een getypte tekst zonder keuze bij opslaan oplossen met `geocodeAddress`; niets gevonden = `"Dit adres is niet gevonden. Controleer de schrijfwijze."`. Zonder Mapbox-token of bij een fout: `EUROPE_CITIES` als suggesties.
+  - Een adresboekregel met `lat: null` bij de keuze oplossen met `geocodeAddress(regel, token)`. Sla dat punt niet op in het adresboek (voorwaarden Mapbox).
+  - **Privacy:** `current_label` en `destination_label` staan op de kaart voor autobedrijven. Schrijf daar **alleen** `mapLabel` (`"Venlo, NL"`) in, nooit straat of bedrijfsnaam, en gebruik voor getypte en gekozen adressen `roundForMap(punt)` als locatie. Anders ziet het ene autobedrijf bij welk ander autobedrijf een transporteur laadt. Het volledige adres blijft alleen in het formulier en het adresboek.
+  - Herladen: haal het punt uit `parseGeographyPoint(data.current_location)` en `destination_location` in plaats van de naam in `EUROPE_CITIES` te zoeken. Nu verdwijnt het punt van elke plaats buiten die lijst.
+- [ ] **31. Adressen onthouden.** Na geslaagd opslaan op `/driver` voor vertrekpunt en bestemming `POST /api/locations/remember` (op de achtergrond, fout niet tonen). Niet voor een GPS-punt en niet voor een catalogusregel (`is_own: false`).
+- [ ] **32. Adresboek-scherm** (`/profile` of `/adresboek`, link bij het vertrekpunt; een nieuwe pagina ook toevoegen aan `PROTECTED_PAGE_PREFIXES`): lijst uit `/api/locations/own` met zoekveld, toevoegen (`POST /api/locations/import` met één regel), wijzigen, verwijderen met bevestiging, en `"Adressen inladen"`. Inladen: bestand kiezen → `parseAddressFile` → voorbeeld met aantal, overgeslagen regels met regelnummer en bij `countryAssumed > 0` de vraag welk land geldt → `"Toevoegen"`. Link `"Voorbeeldbestand downloaden"` met `ADDRESS_TEMPLATE_CSV`.
+- [ ] **33. Vertrek- en aankomstdatum.** Twee losse, optionele `<input type="date">` op `/driver`, gecontroleerd met `tripDatesSchema`, leeg = `null` in `driver_availability`. Vervang `expiresAtFromHours(...)` door `availabilityExpiresAt(...)`, zodat een rit van volgende week niet na 24 uur van de kaart verdwijnt, en toon `"Zichtbaar tot en met ..."`. Toon de datums op `/map` in de lijst en in `DriverSlideOver` (`"Vertrek 5 jan · Aankomst 7 jan"`), alleen als ze zijn ingevuld.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
@@ -222,6 +244,7 @@ Open voor Antigravity (niet dringend):
 7. [ ] Optioneel, bij eigen SMTP: laat de link in het mailsjabloon "Reset password" wijzen naar `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery`. Dan werkt de herstellink ook op een ander apparaat.
 8. [x] `0010_open_dealer_map.sql` staat live (30-12). Verifieer nooit een autobedrijf dat zich als transporteur aanmeldt: een geverifieerd account ziet bedrijfsnaam en ophaalplaats van open ritten.
 9. [x] `0011` en `CRON_SECRET` staan live (30-12). Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
+10. [ ] `0012_address_book.sql` en `0013_availability_dates.sql` draaien in de Supabase SQL Editor (in die volgorde).
 
 ---
 

@@ -92,6 +92,9 @@ export type DriverAvailabilityRow = {
   truck_plate: string | null;
   note: string | null;
   is_active: boolean;
+  /** 0013: "YYYY-MM-DD", los in te vullen. */
+  departure_date?: string | null;
+  arrival_date?: string | null;
   expires_at: string;
   created_at: string;
   updated_at: string;
@@ -322,6 +325,8 @@ export type LocationRow = {
   verified_at: string | null;
   is_active: boolean;
   slug: string | null;
+  /** 0012: laatst gekozen als vertrekpunt/bestemming (adresboek). */
+  last_used_at?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -395,6 +400,9 @@ export type LiveDriver = {
   note: string | null;
   expires_at: string;
   updated_at: string;
+  /** 0013: "YYYY-MM-DD", los in te vullen. */
+  departure_date?: string | null;
+  arrival_date?: string | null;
 };
 
 /**
@@ -505,6 +513,12 @@ export type LocationSearchResult = {
   distance_m: number | null;
 };
 
+/** 0012: regel in het adresboek (`GET /api/locations/own`). */
+export type AddressBookEntry = Pick<
+  LocationRow,
+  "id" | "name" | "address" | "postal_code" | "city" | "country_code" | "notes" | "created_at"
+> & { last_used_at: string | null };
+
 // ---------------------------------------------------------------------------
 // Database (shape van `supabase gen types typescript`)
 // ---------------------------------------------------------------------------
@@ -593,6 +607,14 @@ export type Database = {
           p_limit?: number | null;
         };
         Returns: LocationSearchResult[];
+      };
+      import_locations: {
+        Args: { p_items: Json };
+        Returns: { inserted: number; skipped: number }[];
+      };
+      remember_location: {
+        Args: { p_name: string | null; p_address: string | null; p_postal_code: string | null; p_city: string; p_country: string };
+        Returns: { location_id: string; created: boolean }[];
       };
       current_user_role: {
         Args: Record<PropertyKey, never>;
