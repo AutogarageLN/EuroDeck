@@ -12,6 +12,12 @@ type Db = Record<string, Row[]>;
 /** Minimale in-memory vervanger voor de Supabase-querybuilder (alleen wat deze routes gebruiken). */
 function fakeClient(db: Db) {
   return {
+    // Alleen wat de verouderde verify-route nodig heeft; review_company zelf is op PostgreSQL getest.
+    rpc: async (_fn: string, a: { p_user_id: string; p_verified: boolean }) => {
+      const row = db.profiles.find((r) => r.id === a.p_user_id);
+      if (row) row.is_verified = a.p_verified;
+      return { data: Boolean(row), error: null };
+    },
     from(table: string) {
       let rows = db[table] ?? [];
       let op: "select" | "update" | "delete" = "select";
