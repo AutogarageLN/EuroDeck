@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0 t/m 5, 7 t/m 19) afgerond** (taak 19 op nieuwe branch `feat/ui-fase6-deel4`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
-- **Laatste update door:** Antigravity (Frontend Lead — Taak 19: `AddressAutocomplete` verouderde coördinaten gewist)
-- **Actieve branches:** `main`, `feat/ui-fase6-deel4`
+- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0 t/m 5, 7 t/m 24) afgerond** (taken 19 t/m 24 op branch `feat/ui-rollen`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
+- **Laatste update door:** Antigravity (Frontend Lead — Taken 20 t/m 24: gescheiden aanmeldroutes, rolgebaseerd menu/knoppen en `/map` per rol)
+- **Actieve branches:** `main`, `feat/ui-fase6-deel4`, `feat/ui-rollen`
 
 ---
 
@@ -173,7 +173,7 @@ Taken 2 t/m 5 en 8 t/m 15 gecontroleerd en akkoord. Vervolgpunten afgerond op ni
 #### Controle van `feat/ui-fase6-deel3` (Claude, 30-12)
 Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vanaf `main`:
 - [x] **19. `AddressAutocomplete`:** handmatige wijziging van straat, postcode, plaats of land wist nu direct `lat`, `lng`, `location_id` en eventuele gekoppelde cataloguslocatie (`selectedLoc`), zodat `/shipments/new` bij verzenden de juiste coördinaten opnieuw opzoekt. Ook `applyCatalogLocation` valt niet langer terug op `value.lat`/`value.lng` wanneer een locatie geen eigen coördinaten heeft, en `applyMapboxFeature`/`applyCityPreset` koppelen een eventueel eerder gekozen cataloguslocatie los (`location_id: null`). *(Afgerond op `feat/ui-fase6-deel4`, meegenomen in `feat/ui-rollen`.)*
-- [ ] **20. `src/components/lib/demo-data.ts`:** vervang de bedrijfsnaam in `DEMO_PROFILE` en `DEMO_SHIPMENTS` (2×) door `Voorbeeld Automotive B.V.` en de contactpersoon (2×) door `Sam de Vries`; `D-LN-330` wordt `D-ED-330`. Deze gegevens zitten ook in de JavaScript van de online site. Besluit Léon (30-12): eigen handelsbedrijven en persoonsnamen komen nergens in EuroDeck voor. Gebruik ze dus ook niet in schermen, voorbeelden, commits of dit bestand. Het bedrijf achter EuroDeck is LN Capital B.V.; het domein wordt `eurodeck.com`.
+- [x] **20. `src/components/lib/demo-data.ts`:** bedrijfsnaam in `DEMO_PROFILE` en `DEMO_SHIPMENTS` vervangen door `Voorbeeld Automotive B.V.`, contactpersoon (2×) door `Sam de Vries` en `D-LN-330` (in `DEMO_SHIPMENTS` en `DEMO_DOCUMENTS`) door `D-ED-330`.
 
 #### Autobedrijven en transporteurs gescheiden (Claude, 30-12)
 Besluiten Léon: aparte aanmeldroute per rol, geen opties van de andere rol, en een geverifieerde transporteur ziet autobedrijven met open ritten **met bedrijfsnaam** op de kaart. Autobedrijven zien elkaar nooit.
@@ -184,15 +184,11 @@ Backend is klaar (SQL lokaal getest op PostgreSQL 16 + PostGIS, niet op de live 
 - **Middleware:** `/driver` is alleen voor transporteurs, `/shipments/new` alleen voor autobedrijven. De andere rol gaat naar de eigen startpagina.
 - **`@/lib/validation`:** `signupSchema` en `signupMetadata(input)` (voor `options.data` van `signUp`). KvK/btw is verplicht voor transporteurs.
 
-Taken Antigravity (na 19 en 20, op een nieuwe branch vanaf `main`):
-- [ ] **21. Aanmeldpagina's `/aanmelden/autobedrijf` en `/aanmelden/transporteur`** (publiek, standalone in `AppShell.tsx`). Eigen titel en uitleg per rol; de route bepaalt de rol, dus geen rolkeuze in het formulier. Valideer met `signupSchema`, stuur `signupMetadata(...)` mee, na afloop naar `ROLE_HOME[role]`. Transporteur: meld dat het account eerst gecontroleerd wordt. Zet onderaan een link naar de andere route.
-- [ ] **22. `/login` alleen nog inloggen:** tab `Registreren` en de rolkeuze weg, in plaats daarvan twee links: `"Aanmelden als autobedrijf"` en `"Aanmelden als transporteur"`. Zet bij de e-maillink `shouldCreateUser: false` in `signInWithOtp`: nu maakt een onbekend adres stil een nieuw account aan, altijd als autobedrijf, en de rol is daarna niet te wijzigen. Toon in dat geval dezelfde neutrale tekst als bij een bekend adres.
-- [ ] **23. Menu en knoppen per rol** (`profiles.role`; toon niets rolgebonden zolang de rol laadt). Autobedrijf: `Transporteurs` (`/map`), `Ritten`, `Documenten`. Transporteur: `Kaart` (`/map`), `Ritten`, `Documenten`, `Chauffeur-app`. `Nieuwe rit` (2× op `/shipments`) en `Rit aanbieden` (`DriverSlideOver.tsx`) alleen voor autobedrijven. Gebruik overal `ROLE_LABELS` (`Handelaar` wordt `Autobedrijf`).
-- [ ] **24. `/map` per rol.**
-  - Autobedrijf: transporteurs, zoals nu. Roep `get_open_dealers` niet aan.
-  - Transporteur: standaard autobedrijven uit `get_open_dealers()` (andere pin dan een transporteur, met `open_count`), lijst links met bedrijfsnaam, plaats en aantal. Bij `company_name === null` toon `"Autobedrijf"`. Klik toont de ritten (`get_open_shipments()`, gefilterd op `shipment_ids`) met link naar `/shipments/[id]`. Vermeld `"Locatie bij benadering"`. Pins kunnen op exact hetzelfde punt liggen: spreid of groepeer ze. Er is geen realtime op ritten: opnieuw ophalen bij focus van het venster.
-  - Transporteur: schakelaar `"Andere transporteurs tonen"`, standaard uit (`get_live_drivers`).
-  - Niet geverifieerd: `"Uw account wordt gecontroleerd. Daarna ziet u autobedrijven met open ritten."` Bestaat de RPC nog niet: gewone foutmelding, geen demodata.
+Taken Antigravity (afgerond op `feat/ui-rollen`, inclusief taak 19 uit `feat/ui-fase6-deel4`):
+- [x] **21. Aanmeldpagina's `/aanmelden/autobedrijf` en `/aanmelden/transporteur`** (`src/app/aanmelden/autobedrijf/page.tsx`, `src/app/aanmelden/transporteur/page.tsx`, gedeelde `RoleSignupForm.tsx`, standalone in `AppShell.tsx`): eigen titel/uitleg zonder rolkeuze, gevalideerd met `signupSchema`, stuurt `signupMetadata(...)` mee en gaat na afloop naar `ROLE_HOME[role]`. Transporteur toont verificatiemelding; onderaan link naar de andere route. Ruime sectie-indeling (`max-w-[480px]`) zodat een apart KvK-/btw-veld en bedrijfsbewijs-upload direct passen.
+- [x] **22. `/login` alleen nog inloggen:** tab `Registreren` en rolkeuze verwijderd; twee links `"Aanmelden als autobedrijf"` en `"Aanmelden als transporteur"` (`SIGNUP_PATHS`). E-maillink (`signInWithOtp`) gebruikt `shouldCreateUser: false` en toont bij zowel bekende als onbekende adressen dezelfde neutrale melding.
+- [x] **23. Menu en knoppen per rol** (`profiles.role`; niets rolgebonden getoond zolang de rol laadt): `AppShell.tsx` toont voor autobedrijven `Transporteurs` (`/map`), `Ritten`, `Documenten` en voor transporteurs `Kaart` (`/map`), `Ritten`, `Documenten`, `Chauffeur-app`. `Nieuwe rit` (2× op `/shipments`) en `Rit aanbieden` (`DriverSlideOver.tsx`, default `showOfferButton = false`) alleen voor autobedrijven. Overal `ROLE_LABELS` gebruikt (`Autobedrijf` / `Transporteur`).
+- [x] **24. `/map` per rol:** autobedrijf laadt alleen transporteurs (`get_live_drivers`, roept `get_open_dealers` nooit aan). Geverifieerde transporteur laadt standaard `get_open_dealers()` + `get_open_shipments()` met eigen vierkante pin (`open_count`, pixel-spreiding bij samenvallende 0,1°-punten), linkerlijst met bedrijfsnaam (of `"Autobedrijf"` bij `null`), plaats, aantal en `"Locatie bij benadering"`, `DealerSlideOver.tsx` met open ritten + links naar `/shipments/[id]`, verversing bij vensterfocus en schakelaar `"Andere transporteurs tonen"` (standaard uit). Niet-geverifieerde transporteur ziet `"Uw account wordt gecontroleerd. Daarna ziet u autobedrijven met open ritten."`; RPC-fout toont gewone foutmelding zonder demodata.
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.

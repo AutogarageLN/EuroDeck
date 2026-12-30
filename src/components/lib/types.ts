@@ -6,6 +6,7 @@ export type {
   DriverAvailabilityRow,
   LiveDriver,
   OfferStatus,
+  OpenDealer,
   OpenShipment,
   PhotoPhase,
   PhotoSlot,

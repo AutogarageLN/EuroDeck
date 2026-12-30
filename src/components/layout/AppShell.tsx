@@ -19,53 +19,137 @@ import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/components/lib/supabase-browser";
+import type { UserRole } from "@/components/lib/types";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { ROLE_HOME } from "@/lib/roles";
 
-const PRIMARY_NAV = [
-  { href: "/map", label: "Chauffeurs", icon: MapPin },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: typeof MapPin;
+}
+
+const COMMON_NAV: NavItem[] = [
   { href: "/shipments", label: "Ritten", icon: ClipboardList },
   { href: "/documents", label: "Documenten", icon: FileText },
-  { href: "/driver", label: "Chauffeur-app", icon: Truck },
 ];
+
+function getNavForRole(role: UserRole | null): NavItem[] {
+  if (role === "dealer") {
+    return [
+      { href: "/map", label: "Transporteurs", icon: MapPin },
+      ...COMMON_NAV,
+    ];
+  }
+  if (role === "transporter") {
+    return [
+      { href: "/map", label: "Kaart", icon: MapPin },
+      ...COMMON_NAV,
+      { href: "/driver", label: "Chauffeur-app", icon: Truck },
+    ];
+  }
+  // Zolang de rol laadt: toon niets rolgebonden
+  return COMMON_NAV;
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const supabaseReady = isSupabaseConfigured();
 
   const isStandalone =
     pathname?.startsWith("/login") ||
+    pathname?.startsWith("/aanmelden") ||
     pathname?.startsWith("/verify") ||
     pathname?.startsWith("/reset-password");
   const isEdgeToEdge = pathname === "/map";
   const [isAdmin, setIsAdmin] = useState(false);
+  const [userRole, setUserRole] = useState<UserRole | null>(() =>
+    supabaseReady ? null : "dealer"
+  );
 
   useEffect(() => {
-    if (isStandalone || !isSupabaseConfigured()) {
+    if (isStandalone || !supabaseReady) {
       setIsAdmin(false);
+      if (!supabaseReady) setUserRole("dealer");
       return;
     }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+
     let cancelled = false;
-    (async () => {
+
+    const loadSessionMeta = async () => {
       try {
-        const res = await fetch("/api/admin/transporters?limit=1", {
-          cache: "no-store",
-        });
-        if (!cancelled) setIsAdmin(res.status === 200);
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) {
+          if (!cancelled) {
+            setUserRole(null);
+            setIsAdmin(false);
+          }
+          return;
+        }
+
+        const [profileRes, adminRes] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .maybeSingle(),
+          fetch("/api/admin/transporters?limit=1", {
+            cache: "no-store",
+          }).catch(() => null),
+        ]);
+
+        if (!cancelled) {
+          const role =
+            profileRes.data?.role === "transporter"
+              ? "transporter"
+              : profileRes.data?.role === "dealer"
+              ? "dealer"
+              : null;
+          setUserRole(role);
+          setIsAdmin(adminRes?.status === 200);
+        }
       } catch {
-        if (!cancelled) setIsAdmin(false);
+        if (!cancelled) {
+          setIsAdmin(false);
+        }
       }
-    })();
+    };
+
+    void loadSessionMeta();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        setUserRole(null);
+        setIsAdmin(false);
+      } else {
+        void loadSessionMeta();
+      }
+    });
+
     return () => {
       cancelled = true;
+      subscription.unsubscribe();
     };
-  }, [isStandalone]);
+  }, [isStandalone, supabaseReady]);
+
+  const navItems = getNavForRole(userRole);
+  const homeHref = userRole ? ROLE_HOME[userRole] : "/map";
 
   const handleSignOut = async () => {
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut();
     }
+    setUserRole(null);
+    setIsAdmin(false);
     router.push("/login");
   };
 
@@ -85,7 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* Logo Header */}
           <div className="flex h-14 items-center border-b border-[var(--border-subtle)] px-4">
             <Link
-              href="/map"
+              href={homeHref}
               className="focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-[8px]"
               aria-label="EuroDeck startpagina"
             >
@@ -93,9 +177,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </div>
 
-          {/* 4 Main Navigation Links */}
+          {/* Main Navigation Links */}
           <nav className="p-2.5 space-y-0.5" aria-label="Hoofdnavigatie">
-            {PRIMARY_NAV.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active =
                 pathname === item.href ||
@@ -191,7 +275,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Compact Top Header */}
       <header className="sticky top-0 z-40 flex h-13 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 md:hidden">
-        <Link href="/map" aria-label="EuroDeck">
+        <Link href={homeHref} aria-label="EuroDeck">
           <EuroDeckLogo />
         </Link>
         <div className="flex items-center gap-1.5">
@@ -243,13 +327,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      {/* Mobile Bottom Navigation (4 main routes, >= 48px touch targets) */}
+      {/* Mobile Bottom Navigation (>= 48px touch targets) */}
       <nav
         className="fixed bottom-0 inset-x-0 z-40 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] md:hidden"
         aria-label="Mobiele navigatie"
       >
-        <div className="grid grid-cols-4 px-1.5 py-1">
-          {PRIMARY_NAV.map((item) => {
+        <div
+          className={`grid px-1.5 py-1 ${
+            navItems.length === 4
+              ? "grid-cols-4"
+              : navItems.length === 3
+              ? "grid-cols-3"
+              : "grid-cols-2"
+          }`}
+        >
+          {navItems.map((item) => {
             const Icon = item.icon;
             const active =
               pathname === item.href ||

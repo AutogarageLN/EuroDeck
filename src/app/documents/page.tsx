@@ -68,7 +68,9 @@ function DocumentsPageContent() {
     useState<TransportDocumentRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [userRole, setUserRole] = useState<UserRole | null>(() =>
+    supabaseReady ? null : "dealer"
+  );
   const [digitalCmrEnabled, setDigitalCmrEnabled] = useState<boolean>(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [revoking, setRevoking] = useState(false);

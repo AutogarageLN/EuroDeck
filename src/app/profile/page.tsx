@@ -9,6 +9,7 @@ import {
 } from "@/components/lib/supabase-browser";
 import type { Profile } from "@/components/lib/types";
 import { SignatureCanvas } from "@/components/ui/SignatureCanvas";
+import { ROLE_LABELS } from "@/lib/roles";
 import { PASSWORD_MIN_LENGTH } from "@/lib/validation";
 
 const COUNTRY_OPTIONS = [
@@ -214,10 +215,10 @@ export default function ProfilePage() {
             Wordt gebruikt op afhaalmachtigingen en transportdocumenten.
           </p>
         </div>
-        {!loading && (
+        {!loading && profileReady && (
           <div className="flex items-center gap-2">
             <span className="rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)]">
-              {profile.role === "transporter" ? "Transporteur" : "Handelaar"}
+              {ROLE_LABELS[profile.role]}
             </span>
             {profile.is_verified && (
               <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[12px] font-medium text-[var(--status-available)]">

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type L from "leaflet";
 import { getMapboxToken } from "@/components/lib/supabase-browser";
-import type { LiveDriver } from "@/components/lib/types";
+import type { LiveDriver, OpenDealer } from "@/components/lib/types";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { ROLE_LABELS } from "@/lib/roles";
 
 export interface MapBounds {
   minLat: number;
@@ -17,6 +18,9 @@ interface EuropeMapCanvasProps {
   drivers: LiveDriver[];
   selectedDriverId: string | null;
   onSelectDriver: (driver: LiveDriver | null) => void;
+  dealers?: OpenDealer[];
+  selectedDealerPinId?: string | null;
+  onSelectDealer?: (dealer: OpenDealer | null) => void;
   onBoundsChange?: (bounds: MapBounds) => void;
 }
 
@@ -31,6 +35,14 @@ const CARTO_ATTRIBUTION =
   '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
 const MAPBOX_ATTRIBUTION =
   '&copy; <a href="https://www.mapbox.com/about/maps/">Mapbox</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>';
+
+function escapeAttr(val: string): string {
+  return val
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
 
 function createTileLayer(leaflet: typeof L, theme: "dark" | "light") {
   const token = getMapboxToken();
@@ -47,10 +59,31 @@ function createTileLayer(leaflet: typeof L, theme: "dark" | "light") {
   });
 }
 
+/**
+ * Pixel-offset om pins op exact hetzelfde afgeronde 0,1°-punt netjes uit elkaar
+ * te spreiden, ongeacht het zoomniveau.
+ */
+function spreadPixelOffset(index: number, count: number): { dx: number; dy: number } {
+  if (count <= 1) return { dx: 0, dy: 0 };
+  if (count === 2) {
+    return { dx: index === 0 ? -36 : 36, dy: 0 };
+  }
+  const angle = -Math.PI / 2 + (2 * Math.PI * index) / count;
+  const rx = Math.max(40, Math.min(84, count * 11));
+  const ry = Math.max(24, Math.min(54, count * 7));
+  return {
+    dx: Math.round(rx * Math.cos(angle)),
+    dy: Math.round(ry * Math.sin(angle)),
+  };
+}
+
 export function EuropeMapCanvas({
   drivers,
   selectedDriverId,
   onSelectDriver,
+  dealers = [],
+  selectedDealerPinId = null,
+  onSelectDealer,
   onBoundsChange,
 }: EuropeMapCanvasProps) {
   const { theme } = useTheme();
@@ -64,20 +97,30 @@ export function EuropeMapCanvas({
 
   // Keep latest callbacks in refs so Leaflet never re-initializes or tears down markers during pan/zoom
   const onSelectDriverRef = useRef(onSelectDriver);
+  const onSelectDealerRef = useRef(onSelectDealer);
   const onBoundsChangeRef = useRef(onBoundsChange);
   useEffect(() => {
     onSelectDriverRef.current = onSelectDriver;
   }, [onSelectDriver]);
   useEffect(() => {
+    onSelectDealerRef.current = onSelectDealer;
+  }, [onSelectDealer]);
+  useEffect(() => {
     onBoundsChangeRef.current = onBoundsChange;
   }, [onBoundsChange]);
 
-  // Track which driver ID we already panned to so refetches after panning NEVER snap the map back
+  // Track which item we already panned to so refetches never snap the map back
   const lastPannedDriverIdRef = useRef<string | null>(null);
+  const lastPannedDealerIdRef = useRef<string | null>(null);
 
   const selectedDriver = useMemo(
     () => drivers.find((d) => d.id === selectedDriverId) ?? null,
     [drivers, selectedDriverId]
+  );
+
+  const selectedDealer = useMemo(
+    () => dealers.find((d) => d.pin_id === selectedDealerPinId) ?? null,
+    [dealers, selectedDealerPinId]
   );
 
   // Initialize Leaflet map once
@@ -133,6 +176,7 @@ export function EuropeMapCanvas({
 
       map.on("click", () => {
         onSelectDriverRef.current(null);
+        onSelectDealerRef.current?.(null);
       });
 
       mapRef.current = map;
@@ -141,8 +185,6 @@ export function EuropeMapCanvas({
       markersLayerRef.current = markersLayer;
 
       requestAnimationFrame(() => map.invalidateSize());
-      // Leaflet loads async: re-run the marker effect once the map exists,
-      // otherwise markers stay empty when drivers were already set (demo data).
       setMapReady(true);
 
       if (typeof ResizeObserver !== "undefined" && containerRef.current) {
@@ -181,7 +223,7 @@ export function EuropeMapCanvas({
     tileLayerRef.current = nextLayer;
   }, [theme]);
 
-  // Render matte pill markers ("2 vrij") & static route line for selected driver
+  // Render driver pills, dealer badges (spread if overlapping), and selected driver route line
   useEffect(() => {
     const leaflet = leafletRef.current;
     const map = mapRef.current;
@@ -199,6 +241,9 @@ export function EuropeMapCanvas({
     const borderSubtle = isLight ? "#D4D4D8" : "#2A2A2F";
     const availableDot = isLight ? "#059669" : "#10B981";
     const selectedBorder = isLight ? "#18181B" : "#F4F4F5";
+    const dealerBadgeBg = isLight ? "#18181B" : "#27272A";
+    const dealerBadgeText = "#F4F4F5";
+    const dealerBadgeBorder = isLight ? "#18181B" : "#3F3F46";
 
     if (
       selectedDriver &&
@@ -239,6 +284,7 @@ export function EuropeMapCanvas({
         .addTo(routeLayer);
     }
 
+    // 1. Transporter pill markers ("2 vrij")
     drivers.forEach((driver) => {
       const isSelected = driver.id === selectedDriverId;
       const html = `
@@ -280,16 +326,115 @@ export function EuropeMapCanvas({
       const marker = leaflet
         .marker([driver.current_lat, driver.current_lng], {
           icon,
-          zIndexOffset: isSelected ? 1000 : 0,
+          zIndexOffset: isSelected ? 1000 : 10,
         })
         .addTo(markersLayer);
 
       marker.on("click", (ev) => {
         leaflet.DomEvent.stopPropagation(ev);
+        onSelectDealerRef.current?.(null);
         onSelectDriverRef.current(driver);
       });
     });
-  }, [drivers, selectedDriver, selectedDriverId, theme, mapReady]);
+
+    // 2. Open dealer markers (square-rounded badge with building icon + open_count)
+    // Group by rounded coordinate so pins at the exact same 0.1° point fan out cleanly.
+    const dealerBuckets = new Map<string, OpenDealer[]>();
+    for (const d of dealers) {
+      const key = `${d.pickup_lat.toFixed(1)},${d.pickup_lng.toFixed(1)}`;
+      const list = dealerBuckets.get(key);
+      if (list) {
+        list.push(d);
+      } else {
+        dealerBuckets.set(key, [d]);
+      }
+    }
+
+    dealerBuckets.forEach((bucket) => {
+      const count = bucket.length;
+      if (count > 1) {
+        leaflet
+          .circleMarker([bucket[0].pickup_lat, bucket[0].pickup_lng], {
+            radius: 3,
+            color: accent,
+            weight: 1.5,
+            fillColor: surfaceBg,
+            fillOpacity: 1,
+            interactive: false,
+          })
+          .addTo(markersLayer);
+      }
+
+      bucket.forEach((dealer, idx) => {
+        const isSelected = dealer.pin_id === selectedDealerPinId;
+        const { dx, dy } = spreadPixelOffset(idx, count);
+        const label = dealer.open_count === 1 ? "1 rit" : `${dealer.open_count} ritten`;
+        const title = escapeAttr(
+          `${dealer.company_name ?? ROLE_LABELS.dealer} · ${dealer.pickup_city} (${label}) — Locatie bij benadering`
+        );
+        const iconColor = isSelected ? "#FFFFFF" : accent;
+
+        const html = `
+          <div title="${title}" style="
+            display:inline-flex;
+            align-items:center;
+            gap:5px;
+            padding:5px 8px;
+            border-radius:7px;
+            background:${isSelected ? accent : dealerBadgeBg};
+            color:${isSelected ? "#FFFFFF" : dealerBadgeText};
+            border:1.5px solid ${isSelected ? selectedBorder : dealerBadgeBorder};
+            font-size:12px;
+            font-weight:600;
+            line-height:1.1;
+            white-space:nowrap;
+            font-variant-numeric:tabular-nums;
+            cursor:pointer;
+            transform:translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px));
+          ">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${iconColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">
+              <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/>
+              <path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/>
+              <path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/>
+              <path d="M10 6h4"/>
+              <path d="M10 10h4"/>
+              <path d="M10 14h4"/>
+              <path d="M10 18h4"/>
+            </svg>
+            <span>${label}</span>
+          </div>
+        `;
+
+        const icon = leaflet.divIcon({
+          className: "eurodeck-dealer-marker",
+          html,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+
+        const marker = leaflet
+          .marker([dealer.pickup_lat, dealer.pickup_lng], {
+            icon,
+            zIndexOffset: isSelected ? 1100 : 100,
+          })
+          .addTo(markersLayer);
+
+        marker.on("click", (ev) => {
+          leaflet.DomEvent.stopPropagation(ev);
+          onSelectDriverRef.current(null);
+          onSelectDealerRef.current?.(dealer);
+        });
+      });
+    });
+  }, [
+    drivers,
+    selectedDriver,
+    selectedDriverId,
+    dealers,
+    selectedDealerPinId,
+    theme,
+    mapReady,
+  ]);
 
   // Pan/fit ONLY when a DIFFERENT driver is newly selected (never on bounds refetch!)
   useEffect(() => {
@@ -322,11 +467,28 @@ export function EuropeMapCanvas({
     }
   }, [selectedDriverId, selectedDriver]);
 
+  // Pan ONLY when a DIFFERENT dealer pin is newly selected
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!selectedDealerPinId) {
+      lastPannedDealerIdRef.current = null;
+      return;
+    }
+    if (!map || !selectedDealer) return;
+    if (lastPannedDealerIdRef.current === selectedDealerPinId) return;
+
+    lastPannedDealerIdRef.current = selectedDealerPinId;
+    map.panTo([selectedDealer.pickup_lat, selectedDealer.pickup_lng], {
+      animate: true,
+      duration: 0.35,
+    });
+  }, [selectedDealerPinId, selectedDealer]);
+
   return (
     <div
       ref={containerRef}
       className="relative z-0 h-full w-full touch-none bg-[var(--bg-canvas)]"
-      aria-label="Interactieve Europa-kaart met beschikbare autotransporteurs"
+      aria-label="Interactieve Europa-kaart"
     />
   );
 }

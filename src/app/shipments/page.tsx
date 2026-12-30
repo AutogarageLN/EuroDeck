@@ -102,7 +102,9 @@ export default function ShipmentsPage() {
     supabaseReady ? [] : DEMO_SHIPMENTS
   );
   const [loading, setLoading] = useState(supabaseReady);
-  const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [userRole, setUserRole] = useState<UserRole | null>(() =>
+    supabaseReady ? null : "dealer"
+  );
   const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ShipmentStatus | "all">("all");
@@ -314,13 +316,15 @@ export default function ShipmentsPage() {
               Exporteer CSV
             </button>
           )}
-          <Link
-            href="/shipments/new"
-            className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
-          >
-            <Plus className="h-4 w-4" />
-            Nieuwe rit
-          </Link>
+          {userRole === "dealer" && (
+            <Link
+              href="/shipments/new"
+              className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-4 w-4" />
+              Nieuwe rit
+            </Link>
+          )}
         </div>
       </div>
 
@@ -395,7 +399,7 @@ export default function ShipmentsPage() {
               ? "Er zijn op dit moment geen ritten binnen dit filter."
               : "Pas uw filter aan of maak een nieuwe transportopdracht aan."}
           </p>
-          {userRole !== "transporter" && (
+          {userRole === "dealer" && (
             <Link
               href="/shipments/new"
               className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
