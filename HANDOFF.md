@@ -170,6 +170,10 @@ Taken 2 t/m 5 en 8 t/m 15 gecontroleerd en akkoord. Vervolgpunten afgerond op ni
 - [x] **17. `/driver`, open ritten:** terugval op `get_open_shipments` gebruikt nu `distance_m: null` en verbergt de afstand (geen misleidende `"0.0 km"` meer).
 - [x] **18. `/shipments/new`:** begint met een lege prijs (`""`) en lege ophaal- en afleverplaats (`city: ""`, `lat/lng: null`, tenzij `?from`/`?to` meegegeven is vanaf `/map`). Bij verzenden worden coördinaten automatisch aangevuld via plaats/Mapbox of volgt een nette foutmelding.
 
+#### Controle van `feat/ui-fase6-deel3` (Claude, 30-12)
+Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vanaf `main`:
+- [ ] **19. `AddressAutocomplete`:** wie na een gekozen locatie de straat, postcode, plaats of het land met de hand wijzigt, houdt de oude coördinaten. De rit staat dan op de verkeerde plek en transporteurs vinden hem niet langs hun route. Zet bij zo'n wijziging `lat`, `lng` en `location_id` op `null`; `/shipments/new` zoekt de coördinaten bij verzenden al opnieuw op. Zelfde bij een locatie zonder eigen coördinaten: niet terugvallen op de vorige (`value.lat`).
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
