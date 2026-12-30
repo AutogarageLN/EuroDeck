@@ -36,10 +36,13 @@ export function canOpenPage(role: UserRole, pathname: string): boolean {
 }
 
 /**
- * Abonnementsprijs in euro per maand, per rol, zodat de bedragen uiteen kunnen lopen.
- * Er is nog geen betaling. Nog niet tonen: Léon moet eerst beslissen of dit incl. of excl. btw is.
+ * Abonnementsprijs in euro per rol, exclusief btw (besluit Léon 30-12-2026).
+ * EuroDeck rekent geen commissie over ritten. Er is nog geen betaling in de app.
  */
-export const SUBSCRIPTION_PRICES: Record<UserRole, { regular_eur: number; current_eur: number }> = {
-  dealer: { regular_eur: 99, current_eur: 89 },
-  transporter: { regular_eur: 99, current_eur: 89 },
+export const SUBSCRIPTION_PRICES: Record<UserRole, { monthly_eur: number; yearly_eur: number }> = {
+  dealer: { monthly_eur: 99, yearly_eur: 1068 },
+  transporter: { monthly_eur: 39, yearly_eur: 420 },
 };
+
+/** Gratis proefperiode in dagen, voor beide rollen. */
+export const SUBSCRIPTION_TRIAL_DAYS = 30;
