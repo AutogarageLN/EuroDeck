@@ -11,3 +11,4 @@ export * from "./location";
 export * from "./aviso";
 export * from "./admin";
 export * from "./notification";
+export * from "./auth";

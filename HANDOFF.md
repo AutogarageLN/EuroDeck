@@ -152,6 +152,18 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 
 **Werkwijze Antigravity:** werk op `feat/ui-fase6-deel2` en push niet direct naar `main`. Meld in dit bestand wat af is. Claude controleert de branch vóór de merge. Nieuwe opdrachten van Claude staan voortaan in dit bestand, dus haal bij de start de laatste versie op.
 
+#### Wachtwoord wijzigen en herstellen (Claude, 30-12)
+Backend is klaar:
+- `GET /api/auth/callback` verwerkt nu ook `?token_hash=...&type=recovery` en komt dan altijd uit op `/reset-password`. Een mislukte herstellink geeft `/login?error=reset_link`.
+- `/reset-password` vereist een sessie (middleware).
+- Uit `@/lib/validation`: `RESET_PASSWORD_PATH`, `PASSWORD_MIN_LENGTH` (10), `newPasswordSchema`, `changePasswordSchema` (`{ password, confirm }`), `passwordErrorMessage(error.code)`.
+
+Taken Antigravity, op een nieuwe branch `feat/ui-wachtwoord` vanaf `feat/ui-fase6-deel2`. Haal eerst `main` erin binnen; de backend hierboven moet daar op staan.
+- [ ] **12. `/login`: "Wachtwoord vergeten?"** onder het wachtwoordveld (alleen bij inloggen met wachtwoord). Vraagt het e-mailadres en roept `resetPasswordForEmail(email, { redirectTo: origin + "/api/auth/callback?next=/reset-password" })` aan. Toon altijd dezelfde tekst: "Als dit adres bij ons bekend is, ontvang je een e-mail. Open de link in deze browser." Vertel dus nooit of een account bestaat. Alleen bij een limietfout (`over_email_send_rate_limit`): "Te veel aanvragen, probeer het later opnieuw." Bij `?error=reset_link`: "Deze herstellink is ongeldig of verlopen. Vraag een nieuwe aan."
+- [ ] **13. Nieuwe pagina `/reset-password`:** twee velden (nieuw wachtwoord en herhalen, `autoComplete="new-password"`), controle met `changePasswordSchema`, daarna `supabase.auth.updateUser({ password })`. Fout: `passwordErrorMessage(error.code)`. Gelukt: `supabase.auth.signOut({ scope: "others" })`, melding "Wachtwoord gewijzigd" en een knop naar de app.
+- [ ] **14. `/profile`: blok "Wachtwoord wijzigen"** met hetzelfde formulier (één gedeeld component). Vraag niet om het huidige wachtwoord: wie met een inloglink binnenkomt, kent dat vaak niet.
+- [ ] **15. `/login`, account aanmaken:** gebruik `newPasswordSchema` en `minLength={PASSWORD_MIN_LENGTH}`. Haal bij gewoon inloggen `minLength` weg, zodat bestaande kortere wachtwoorden blijven werken.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
@@ -159,6 +171,8 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 3. [ ] Beslissen over `remove_demo_drivers.sql` (stap 1 in dat bestand toont eerst de rijen).
 4. [ ] Supabase: eigen SMTP, Site URL en redirect-URL's op het echte domein. Resend: domein verifiëren. Vercel: alle variabelen uit `.env.example`.
 5. [ ] Eén volledige testrit op het echte domein, inclusief mails.
+6. [ ] Supabase > Authentication > Sign In / Providers > Email: minimale wachtwoordlengte op 10 (pas dit samen aan met `PASSWORD_MIN_LENGTH`). Laat "huidig wachtwoord verplicht" uit.
+7. [ ] Optioneel, bij eigen SMTP: laat de link in het mailsjabloon "Reset password" wijzen naar `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery`. Dan werkt de herstellink ook op een ander apparaat.
 
 ---
 
