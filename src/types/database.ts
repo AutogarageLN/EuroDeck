@@ -1,6 +1,6 @@
 /**
  * EuroDeck — database types, handmatig synchroon gehouden met
- * supabase/migrations/0001_init.sql t/m 0010_open_dealer_map.sql.
+ * supabase/migrations/0001_init.sql t/m 0011_company_verification.sql.
  *
  * Vorm volgt `supabase gen types typescript`, zodat je dit bestand later 1-op-1
  * kunt vervangen door gegenereerde types zonder de clients aan te passen.
@@ -256,6 +256,43 @@ export type AdminTransporter = Pick<
   "id" | "company_name" | "contact_name" | "email" | "phone" | "kvk_number" | "vat_number" | "city" | "country_code" | "is_verified" | "created_at"
 >;
 
+/** 0011: bewijs van inschrijving. Alleen via de service role te lezen of te schrijven. */
+export type CompanyDocumentStatus = "pending" | "approved" | "rejected";
+export type CompanyDocumentRow = {
+  id: string;
+  user_id: string;
+  /** NULL zodra het bestand na de bewaartermijn is verwijderd. */
+  storage_path: string | null;
+  original_filename: string | null;
+  content_type: string;
+  status: CompanyDocumentStatus;
+  rejection_reason: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+/** Antwoord van GET /api/company/verification. */
+export type CompanyVerification = {
+  /** `required` = nog geen bewijs, of opnieuw nodig na een wijziging van de bedrijfsgegevens. */
+  status: "approved" | "pending" | "rejected" | "required";
+  rejection_reason: string | null;
+  document: { original_filename: string | null; created_at: string } | null;
+  /** Eerst invullen op /profile; uploaden geeft anders 409 profile_incomplete. */
+  missing_fields: ("company_name" | "kvk_number" | "vat_number")[];
+};
+
+/** Rij uit GET /api/admin/companies. `document` = het nieuwste bewijsstuk. */
+export type AdminCompany = AdminTransporter & {
+  role: UserRole;
+  document:
+    | (Pick<CompanyDocumentRow, "id" | "original_filename" | "content_type" | "status" | "rejection_reason" | "reviewed_at" | "created_at"> & {
+        /** false = bestand is na de bewaartermijn verwijderd. */
+        file_available: boolean;
+      })
+    | null;
+};
+
 /** 0007: verstuurde rit-notificaties (alleen service role), voorkomt dubbele mails. */
 export type ShipmentNotificationRow = {
   event_key: string;
@@ -486,6 +523,7 @@ export type Database = {
       transport_documents: Table<TransportDocumentRow, TransportDocumentInsert>;
       locations: Table<LocationRow, LocationInsert>;
       shipment_avisos: Table<ShipmentAvisoRow, ShipmentAvisoInsert>;
+      company_documents: Table<CompanyDocumentRow, InsertOf<CompanyDocumentRow, "user_id" | "content_type">>;
       shipment_notifications: Table<ShipmentNotificationRow, InsertOf<ShipmentNotificationRow, "event_key" | "shipment_id">>;
     };
     Views: { [_ in never]: never };
@@ -517,6 +555,10 @@ export type Database = {
       get_open_shipments: {
         Args: { p_shipment_id?: string | null; p_limit?: number };
         Returns: OpenShipment[];
+      };
+      review_company: {
+        Args: { p_user_id: string; p_verified: boolean; p_reviewer: string; p_document_id?: string | null; p_reason?: string | null };
+        Returns: boolean;
       };
       get_open_dealers: {
         Args: Record<PropertyKey, never>;

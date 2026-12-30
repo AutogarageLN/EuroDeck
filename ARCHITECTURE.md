@@ -81,12 +81,13 @@ Tabellen (volledige SQL in `supabase/migrations/0001_init.sql`):
 - `replace_shipment_photo(p_photo_id, p_storage_path, p_note, p_lat, p_lng)` (0008)
 - `verify_authorization(p_token)` (0006, publiek: QR-check afhaalmachtiging)
 
-Extra tabellen (Fase 4): `locations` (0005), `shipment_avisos` (0006). `shipment_notifications` (0007). Volledig API-contract Fase 4 en 5: zie `HANDOFF.md`.
+Extra tabellen (Fase 4): `locations` (0005), `shipment_avisos` (0006). `shipment_notifications` (0007), `company_documents` (0011, alleen service role). Volledig API-contract Fase 4 en 5: zie `HANDOFF.md`.
 
-## 5. Storage Buckets & Padconventie (alle 3 private)
+## 5. Storage Buckets & Padconventie (alle 4 private)
 - `shipment-photos`: `{shipment_id}/{phase}/{slot}_{uuid}.jpg`
 - `signatures`: `{shipment_id}/{phase}_{doc_type}_{role}.png` (en `defaults/{user_id}.png`)
 - `transport-docs`: `{shipment_id}/{doc_type}_{doc_number}.pdf`
+- `company-docs`: `{user_id}/{uuid}.{pdf|jpg|png}` (0011, bewijs van inschrijving, geen policies: alleen via de server)
 
 ## 6. API Contract (`/src/app/api/**`)
 Alle routes vereisen geldige Supabase-sessie (401 zonder sessie) en valideren input met Zod (400 bij ongeldige payload).
@@ -107,6 +108,7 @@ Alle routes vereisen geldige Supabase-sessie (401 zonder sessie) en valideren in
   Returns: `{ document_id, signed_url, status }`
 - `GET /api/documents/[id]/download`
   Controleert eigenaarschap/rol, retourneert 302 naar kortlevende Supabase signed URL (300s).
+- `GET|POST /api/company/verification`, `/api/admin/companies/**`, `GET /api/cron/company-documents`: bedrijfscontrole, zie `HANDOFF.md`.
 - `POST /api/shipments/[id]/email`
   Body: `{ document_id, recipients: string[] }`
   Verstuurt PDF-bijlage via Resend met duidelijke MVP-disclaimer.
@@ -121,6 +123,7 @@ RESEND_API_KEY=
 RESEND_FROM_EMAIL=noreply@<domein>
 NEXT_PUBLIC_APP_URL=http://localhost:3040
 ADMIN_EMAILS=
+CRON_SECRET=
 ```
 
 ## 8. Buiten scope in MVP (niet bouwen!)

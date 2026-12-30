@@ -54,13 +54,18 @@ describe("pagina's per rol", () => {
 });
 
 describe("aanmelden per rol", () => {
-  const base = { email: " a@b.nl ", password: "lang-genoeg-1", company_name: "Bedrijf", contact_name: "Sam", kvk_number: "", city: "" };
+  const base = {
+    email: " a@b.nl ", password: "lang-genoeg-1", company_name: "Bedrijf", contact_name: "Sam",
+    kvk_number: "12345678", vat_number: "NL001234567B01", country_code: "nl", city: "",
+  };
 
-  it("KvK/btw is alleen verplicht voor een transporteur", () => {
-    const dealer = signupSchema.parse({ ...base, role: "dealer" });
-    expect(signupMetadata(dealer)).toEqual({ role: "dealer", company_name: "Bedrijf", contact_name: "Sam", kvk_number: null, city: null });
-    const r = signupSchema.safeParse({ ...base, role: "transporter" });
-    expect(r.success ? null : r.error.issues[0]?.path).toEqual(["kvk_number"]);
-    expect(signupSchema.safeParse({ ...base, role: "transporter", kvk_number: "12345678" }).success).toBe(true);
+  it.each(["dealer", "transporter"])("%s: KvK en btw zijn verplicht, wachtwoord gaat niet mee in de metadata", (role) => {
+    expect(signupMetadata(signupSchema.parse({ ...base, role }))).toEqual({
+      role, company_name: "Bedrijf", contact_name: "Sam", kvk_number: "12345678", vat_number: "NL001234567B01", country_code: "NL", city: null,
+    });
+    for (const f of ["kvk_number", "vat_number", "company_name"]) {
+      const r = signupSchema.safeParse({ ...base, role, [f]: " " });
+      expect(r.success ? null : r.error.issues[0]?.path).toEqual([f]);
+    }
   });
 });
