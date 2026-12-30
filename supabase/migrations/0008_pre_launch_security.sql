@@ -3,7 +3,9 @@
 --   1. Open ritten: alleen nog voor GEVERIFIEERDE transporteurs rechtstreeks leesbaar.
 --      Nieuwe RPC get_open_shipments() zonder adres, contact, VIN, kenteken en
 --      vrijgavecode. find_shipments_along_route geeft geen exacte coördinaten meer
---      en alleen resultaten aan transporteurs.
+--      Beide RPC's geven alleen GEVERIFIEERDE transporteurs resultaat. Een autobedrijf
+--      ziet dus niets van ritten van andere autobedrijven, en wie zich als transporteur
+--      aanmeldt om mee te kijken ziet niets tot de beheerder het account verifieert.
 --   2. Biedingen: een geplaatst bod is alleen nog in te trekken, niet te wijzigen.
 --      accept_offer vergrendelt rit + bod en eist pricing_mode = 'bid'.
 --   3. Foto's: een verplichte foto is te vervangen zolang die fase niet getekend is.
@@ -78,6 +80,7 @@ AS $$
   FROM public.shipments s
   WHERE s.status = 'open'
     AND public.current_user_role() = 'transporter'
+    AND public.current_user_is_verified()
     AND (p_shipment_id IS NULL OR s.id = p_shipment_id)
   ORDER BY s.created_at DESC
   LIMIT LEAST(GREATEST(COALESCE(p_limit, 100), 1), 200);
@@ -88,7 +91,7 @@ GRANT EXECUTE ON FUNCTION public.get_open_shipments(UUID, INTEGER) TO authentica
 
 -- ----------------------------------------------------------------------------
 -- 1c. Zelfde signatuur als 0001. pickup_lat/lng op 0,1 graad en distance_m op 5 km
---     afgerond: exacte waarden verraden het ophaaladres. Alleen voor transporteurs.
+--     afgerond: exacte waarden verraden het ophaaladres. Alleen geverifieerde transporteurs.
 -- ----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.find_shipments_along_route(
   route_geojson TEXT,
@@ -125,7 +128,7 @@ BEGIN
   IF auth.uid() IS NULL THEN
     RAISE EXCEPTION 'Authentication required';
   END IF;
-  IF public.current_user_role() IS DISTINCT FROM 'transporter' THEN
+  IF public.current_user_role() IS DISTINCT FROM 'transporter' OR NOT public.current_user_is_verified() THEN
     RETURN;
   END IF;
 

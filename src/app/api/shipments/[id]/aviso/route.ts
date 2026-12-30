@@ -23,7 +23,8 @@ type AvisoLocation = Pick<
 /**
  * Locatie van het ophaalpunt. Leest met de service role omdat een privé-locatie van de
  * dealer via RLS niet zichtbaar is voor de vervoerder; alleen aangeroepen NA de
- * deelnemerscontrole en alleen aviso-velden (CLAUDE.md regel 2).
+ * deelnemerscontrole en alleen aviso-velden (CLAUDE.md regel 2). Een privé-locatie telt
+ * alleen als die van de dealer van deze rit is, nooit van een ander autobedrijf.
  */
 async function loadPickupLocation(shipment: ShipmentRow): Promise<AvisoLocation | null> {
   if (!shipment.pickup_location_id) return null;
@@ -32,6 +33,7 @@ async function loadPickupLocation(shipment: ShipmentRow): Promise<AvisoLocation 
     .from("locations")
     .select("id, name, timezone, opening_hours, aviso_hours, aviso_email, planning_url, pickup_code_required, pickup_code_hint")
     .eq("id", shipment.pickup_location_id)
+    .or(`owner_id.is.null,owner_id.eq.${shipment.dealer_id}`)
     .maybeSingle();
   return data ?? null;
 }

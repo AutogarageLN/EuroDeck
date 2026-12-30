@@ -112,20 +112,27 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 Lokaal getest op PostgreSQL 16 + PostGIS, **niet** op de live Supabase. Typecheck, lint en 73/73 Vitest groen.
 - [x] **Migratie `0008_pre_launch_security.sql`** (werkt met de huidige UI):
   - Volledige open ritten zijn alleen nog leesbaar voor geverifieerde transporteurs (tussenstap).
-  - RPC `get_open_shipments(p_shipment_id uuid = null, p_limit int = 100)` → `OpenShipment[]` (`src/types/database.ts`): open ritten zonder adres, contact, VIN, kenteken, vrijgavecode, instructies en dealer. Voor elke transporteur; dealers krijgen `[]`.
-  - `find_shipments_along_route`: zelfde signatuur, alleen nog voor transporteurs. `pickup_lat/lng` op 0,1 graad en `distance_m` op 5 km afgerond, straal omhoog afgerond op 5 km.
+  - RPC `get_open_shipments(p_shipment_id uuid = null, p_limit int = 100)` → `OpenShipment[]` (`src/types/database.ts`): open ritten zonder adres, contact, VIN, kenteken, vrijgavecode, instructies en dealer. Alleen voor **geverifieerde** transporteurs; dealers en niet-geverifieerde transporteurs krijgen `[]`.
+  - `find_shipments_along_route`: zelfde signatuur, alleen nog voor geverifieerde transporteurs. `pickup_lat/lng` op 0,1 graad en `distance_m` op 5 km afgerond, straal omhoog afgerond op 5 km.
   - Een geplaatst bod is niet meer te wijzigen, alleen in te trekken (`status = 'withdrawn'`). Andere prijs = intrekken + nieuw bod.
   - RPC `replace_shipment_photo(p_photo_id, p_storage_path, p_note?, p_lat?, p_lng?)` → `ShipmentPhotoRow`.
 - [x] **Migratie `0009_restrict_open_shipments.sql`**: ook geverifieerde transporteurs lezen een open rit alleen nog via `get_open_shipments`. **Pas draaien nadat taak 1 hieronder live staat**, anders zien transporteurs geen open ritten. 0008 daarna niet los opnieuw draaien.
 - [x] `POST /api/shipments/[id]/notify` (`offer_created`) blijft werken na 0009. Contract ongewijzigd.
 - [x] `supabase/maintenance/remove_demo_drivers.sql`: optioneel, verwijdert alleen de 12 demochauffeurs uit 0001. Beslissing van Léon.
 
+#### Eis van Léon (30-12): autobedrijven zien elkaars auto's niet
+Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: geen adres, plaats, regio, kaartpunt of aantal.
+- [x] Backend nagelopen: `shipments`, biedingen, foto's, documenten, aviso's, profielen en storage zijn per rit of eigenaar afgeschermd; `search_locations` geeft alleen de openbare catalogus + eigen locaties; realtime bevat in de migraties alleen `driver_availability`. `find_shipments_along_route` lekte wel naar autobedrijven: dicht in 0008. De avisoroute gebruikt een privé-locatie alleen nog als die van de dealer van de rit is.
+- Vóór de match ziet een geverifieerde transporteur: merk, model, kleur, maten, gewicht, prijs, tijdvak, en ophaal- en afleverplaats + land. Vanuit de routezoeker ook een punt op 0,1 graad (ongeveer 10 km). Niet: adres, bedrijf, contact, VIN, kenteken, vrijgavecode, dealer. **Geldt pas volledig na 0009.**
+- `supabase/maintenance/check_access.sql` (alleen lezen) laat zien of er in de live database tabellen, functies of realtime buiten de migraties om open staan, bijvoorbeeld uit het demoscenario.
+
 #### Taken Antigravity (in deze volgorde)
+0. **Kaartlaag "Autobedrijven tonen" (lokaal demoscenario) niet live zetten.** Een ingelogd autobedrijf mag geen andere autobedrijven, hun locaties of aantallen auto's zien, ook niet als demo, cluster, teller of heatmap. Verwijder de laag, of toon hem alleen als `isSupabaseConfigured()` `false` is. Stuur zulke gegevens ook niet naar de browser om ze daar te verbergen. Bestaat er een tabel, view of RPC voor deze laag, meld dat dan hier; niet zelf in Supabase aanmaken.
 1. **Open ritten via de RPC (blokkeert 0009).** `supabase.rpc("get_open_shipments")` op alle plekken waar een transporteur een nog niet gekoppelde rit ziet:
    - `/driver`: de fallback-select op `shipments` met `status = 'open'` vervangen.
    - `/shipments`: voor transporteurs eigen ritten (select op `shipments`) samenvoegen met de RPC, ontdubbeld op `id`.
    - `/shipments/[id]`: geeft de select niets terug, dan `rpc("get_open_shipments", { p_shipment_id: id })`. Toon alleen plaats/land, met de tekst "Volledige gegevens na de match". Accepteren en bieden blijven gelijk. Laad na `accept_fixed_shipment` de rit opnieuw.
-   - Niet-geverifieerde transporteurs: ritten tonen, acties uit, met de bestaande verificatiemelding.
+   - Niet-geverifieerde transporteurs krijgen een lege lijst: toon "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
 2. **Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen alleen nog als `isSupabaseConfigured()` `false` is:
    - `/map`: 0 chauffeurs → lege staat "Geen chauffeurs in dit gebied"; ook de beginwaarde `useState(DEMO_DRIVERS)`.
    - `/shipments`, `/shipments/[id]`, `/documents`, `/driver`, `/profile`: bij een fout een foutmelding, onbekende rit → "Rit niet gevonden".
@@ -136,7 +143,8 @@ Lokaal getest op PostgreSQL 16 + PostGIS, **niet** op de live Supabase. Typechec
 7. **Lokale kaartwijzigingen** committen, zonder het demoscenario.
 
 #### Te doen door mens (Léon)
-1. [ ] PR beoordelen en mergen; daarna `0008` draaien.
+1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
+   - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
 2. [ ] Na livegang van taak 1: `0009` draaien.
 3. [ ] Beslissen over `remove_demo_drivers.sql` (stap 1 in dat bestand toont eerst de rijen).
 4. [ ] Supabase: eigen SMTP, Site URL en redirect-URL's op het echte domein. Resend: domein verifiëren. Vercel: alle variabelen uit `.env.example`.
