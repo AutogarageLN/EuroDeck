@@ -1,6 +1,6 @@
 /**
  * EuroDeck — database types, handmatig synchroon gehouden met
- * supabase/migrations/0001_init.sql t/m 0007_signup_fields_notifications.sql.
+ * supabase/migrations/0001_init.sql t/m 0010_open_dealer_map.sql.
  *
  * Vorm volgt `supabase gen types typescript`, zodat je dit bestand later 1-op-1
  * kunt vervangen door gegenereerde types zonder de clients aan te passen.
@@ -377,6 +377,24 @@ export type OpenShipment = Pick<
   | "pricing_mode" | "target_price_eur" | "created_at"
 >;
 
+/**
+ * Rij uit de RPC get_open_dealers() (0010): autobedrijf met open ritten in één ophaalplaats.
+ * Alleen gevuld voor geverifieerde transporteurs. `company_name` is null als het profiel
+ * geen bedrijfsnaam heeft. lat/lng zijn afgerond op 0,1 graad (ongeveer 10 km).
+ */
+export type OpenDealer = {
+  pin_id: string;
+  company_name: string | null;
+  pickup_city: string;
+  pickup_country: string;
+  pickup_lat: number;
+  pickup_lng: number;
+  open_count: number;
+  /** Zelfde ID's als in get_open_shipments(), nieuwste eerst. */
+  shipment_ids: string[];
+  latest_created_at: string;
+};
+
 export type RouteShipment = {
   id: string;
   reference_code: string;
@@ -499,6 +517,10 @@ export type Database = {
       get_open_shipments: {
         Args: { p_shipment_id?: string | null; p_limit?: number };
         Returns: OpenShipment[];
+      };
+      get_open_dealers: {
+        Args: Record<PropertyKey, never>;
+        Returns: OpenDealer[];
       };
       replace_shipment_photo: {
         Args: {

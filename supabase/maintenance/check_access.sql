@@ -31,7 +31,7 @@ SELECT * FROM (
     AND p.proname NOT IN ('handle_new_user', 'current_user_role', 'current_user_is_verified', 'get_live_drivers',
                           'find_shipments_along_route', 'get_open_shipments', 'accept_fixed_shipment', 'accept_offer',
                           'transition_shipment_status', 'replace_shipment_photo', 'verify_authorization',
-                          'shipment_accepts_offers')
+                          'shipment_accepts_offers', 'get_open_dealers')
     AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
 
   UNION ALL
