@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { optionalText, requiredText, userRoleSchema } from "./common";
 
 /** Pagina waar een ingelogde gebruiker een nieuw wachtwoord kiest (ook na een herstellink). */
 export const RESET_PASSWORD_PATH = "/reset-password";
@@ -21,6 +22,37 @@ export const changePasswordSchema = z
   .object({ password: newPasswordSchema, confirm: z.string() })
   .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "De wachtwoorden zijn niet gelijk" });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+
+/**
+ * Aanmeldformulier. De route bepaalt `role` (zie `SIGNUP_PATHS` in `@/lib/roles`), niet de gebruiker.
+ * Een transporteur moet een KvK- of btw-nummer opgeven: zonder dat is het account niet te controleren.
+ */
+export const signupSchema = z
+  .object({
+    role: userRoleSchema,
+    email: z.string().trim().pipe(z.email("Vul een geldig e-mailadres in")),
+    password: newPasswordSchema,
+    company_name: requiredText(200),
+    contact_name: requiredText(200),
+    kvk_number: optionalText(50),
+    city: optionalText(120),
+  })
+  .refine((v) => v.role !== "transporter" || v.kvk_number !== undefined, {
+    path: ["kvk_number"],
+    message: "Vul uw KvK- of btw-nummer in. Dat is nodig om uw account te controleren.",
+  });
+export type SignupInput = z.infer<typeof signupSchema>;
+
+/** `options.data` voor `supabase.auth.signUp`; `handle_new_user()` (0007) maakt hiermee het profiel. */
+export function signupMetadata(v: SignupInput) {
+  return {
+    role: v.role,
+    company_name: v.company_name,
+    contact_name: v.contact_name,
+    kvk_number: v.kvk_number ?? null,
+    city: v.city ?? null,
+  };
+}
 
 /** Query van een maillink met token-hash. Alleen linktypes die de app zelf verstuurt. */
 export const emailTokenQuerySchema = z.object({

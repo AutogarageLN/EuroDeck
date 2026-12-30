@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/types/database";
+import { requiredRoleForPage, ROLE_HOME } from "@/lib/roles";
 import { getSupabaseAnonKey, getSupabaseUrl } from "./env";
 
 /** Pagina's die een sessie vereisen. Alles daarbuiten (/, /login, /brand/*, ...) is publiek. */
@@ -19,6 +20,8 @@ export function isProtectedPage(pathname: string): boolean {
  * - Zonder Supabase-config: doet niets (UI draait in demo-modus).
  * - `?code=` op een willekeurige pagina (magic link): doorsturen naar de callback.
  * - Beschermde pagina zonder sessie: redirect naar `/login?next=<pad>`.
+ * - Pagina van de andere rol (zie `@/lib/roles`): redirect naar de eigen startpagina.
+ *   Dit is alleen navigatie; de echte afscherming zit in RLS en de RPC's.
  * - API-routes worden niet geredirect; die geven zelf 401 via `requireUser()`.
  */
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
@@ -58,15 +61,24 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user && isProtectedPage(pathname)) {
-    const login = request.nextUrl.clone();
-    login.pathname = "/login";
-    login.search = "";
-    login.searchParams.set("next", pathname);
-    const redirect = NextResponse.redirect(login);
-    // Cookies die Supabase net heeft gezet (bijv. opgeruimde sessie) meenemen.
+  // Cookies die Supabase net heeft gezet (bijv. ververste of opgeruimde sessie) meenemen.
+  const redirectTo = (path: string, next?: string) => {
+    const target = request.nextUrl.clone();
+    target.pathname = path;
+    target.search = "";
+    if (next) target.searchParams.set("next", next);
+    const redirect = NextResponse.redirect(target);
     for (const c of response.cookies.getAll()) redirect.cookies.set(c);
     return redirect;
+  };
+
+  if (!user && isProtectedPage(pathname)) return redirectTo("/login", pathname);
+
+  const requiredRole = requiredRoleForPage(pathname);
+  if (user && requiredRole) {
+    // Uit profiles, niet uit user_metadata: die kan de gebruiker zelf wijzigen.
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    if (profile && profile.role !== requiredRole) return redirectTo(ROLE_HOME[profile.role]);
   }
 
   return response;

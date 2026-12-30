@@ -123,7 +123,7 @@ Lokaal getest op PostgreSQL 16 + PostGIS, **niet** op de live Supabase. Typechec
 #### Eis van Léon (30-12): autobedrijven zien elkaars auto's niet
 Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: geen adres, plaats, regio, kaartpunt of aantal.
 - [x] Backend nagelopen: `shipments`, biedingen, foto's, documenten, aviso's, profielen en storage zijn per rit of eigenaar afgeschermd; `search_locations` geeft alleen de openbare catalogus + eigen locaties; realtime bevat in de migraties alleen `driver_availability`. `find_shipments_along_route` lekte wel naar autobedrijven: dicht in 0008. De avisoroute gebruikt een privé-locatie alleen nog als die van de dealer van de rit is.
-- Vóór de match ziet een geverifieerde transporteur: merk, model, kleur, maten, gewicht, prijs, tijdvak, en ophaal- en afleverplaats + land. Vanuit de routezoeker ook een punt op 0,1 graad (ongeveer 10 km). Niet: adres, bedrijf, contact, VIN, kenteken, vrijgavecode, dealer. **Geldt pas volledig na 0009.**
+- Vóór de match ziet een geverifieerde transporteur: merk, model, kleur, maten, gewicht, prijs, tijdvak, en ophaal- en afleverplaats + land. Vanuit de routezoeker ook een punt op 0,1 graad (ongeveer 10 km). Niet: adres, contact, VIN, kenteken, vrijgavecode. De bedrijfsnaam van het autobedrijf is sinds `0010` wel zichtbaar (besluit Léon). **Geldt pas volledig na 0009.**
 - `supabase/maintenance/check_access.sql` (alleen lezen) laat zien of er in de live database tabellen, functies of realtime buiten de migraties om open staan, bijvoorbeeld uit het demoscenario.
 
 #### Besluit van Léon (30-12): digitale CMR later, volmacht uploaden nu
@@ -175,6 +175,25 @@ Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vana
 - [ ] **19. `AddressAutocomplete`:** wie na een gekozen locatie de straat, postcode, plaats of het land met de hand wijzigt, houdt de oude coördinaten. De rit staat dan op de verkeerde plek en transporteurs vinden hem niet langs hun route. Zet bij zo'n wijziging `lat`, `lng` en `location_id` op `null`; `/shipments/new` zoekt de coördinaten bij verzenden al opnieuw op. Zelfde bij een locatie zonder eigen coördinaten: niet terugvallen op de vorige (`value.lat`).
 - [ ] **20. `src/components/lib/demo-data.ts`:** vervang de bedrijfsnaam in `DEMO_PROFILE` en `DEMO_SHIPMENTS` (2×) door `Voorbeeld Automotive B.V.` en de contactpersoon (2×) door `Sam de Vries`; `D-LN-330` wordt `D-ED-330`. Deze gegevens zitten ook in de JavaScript van de online site. Besluit Léon (30-12): eigen handelsbedrijven en persoonsnamen komen nergens in EuroDeck voor. Gebruik ze dus ook niet in schermen, voorbeelden, commits of dit bestand. Het bedrijf achter EuroDeck is LN Capital B.V.; het domein wordt `eurodeck.com`.
 
+#### Autobedrijven en transporteurs gescheiden (Claude, 30-12)
+Besluiten Léon: aparte aanmeldroute per rol, geen opties van de andere rol, en een geverifieerde transporteur ziet autobedrijven met open ritten **met bedrijfsnaam** op de kaart. Autobedrijven zien elkaar nooit.
+
+Backend is klaar (SQL lokaal getest op PostgreSQL 16 + PostGIS, niet op de live Supabase):
+- **Migratie `0010_open_dealer_map.sql`:** RPC `get_open_dealers()` (geen argumenten) → `OpenDealer[]` (`src/types/database.ts`): `pin_id, company_name|null, pickup_city, pickup_country, pickup_lat, pickup_lng, open_count, shipment_ids[], latest_created_at`. Eén rij per autobedrijf per ophaalplaats, punt afgerond op 0,1 graad. Autobedrijven en niet-geverifieerde transporteurs krijgen `[]`. `shipment_ids` zijn dezelfde ID's als in `get_open_shipments()`.
+- **`src/lib/roles.ts`:** `SIGNUP_PATHS`, `ROLE_LABELS`, `ROLE_HOME`, `canOpenPage(role, pathname)`, `requiredRoleForPage(pathname)` en `SUBSCRIPTION_PRICES` per rol (nog geen betaling, **nog niet tonen**).
+- **Middleware:** `/driver` is alleen voor transporteurs, `/shipments/new` alleen voor autobedrijven. De andere rol gaat naar de eigen startpagina.
+- **`@/lib/validation`:** `signupSchema` en `signupMetadata(input)` (voor `options.data` van `signUp`). KvK/btw is verplicht voor transporteurs.
+
+Taken Antigravity (na 19 en 20, op een nieuwe branch vanaf `main`):
+- [ ] **21. Aanmeldpagina's `/aanmelden/autobedrijf` en `/aanmelden/transporteur`** (publiek, standalone in `AppShell.tsx`). Eigen titel en uitleg per rol; de route bepaalt de rol, dus geen rolkeuze in het formulier. Valideer met `signupSchema`, stuur `signupMetadata(...)` mee, na afloop naar `ROLE_HOME[role]`. Transporteur: meld dat het account eerst gecontroleerd wordt. Zet onderaan een link naar de andere route.
+- [ ] **22. `/login` alleen nog inloggen:** tab `Registreren` en de rolkeuze weg, in plaats daarvan twee links: `"Aanmelden als autobedrijf"` en `"Aanmelden als transporteur"`. Zet bij de e-maillink `shouldCreateUser: false` in `signInWithOtp`: nu maakt een onbekend adres stil een nieuw account aan, altijd als autobedrijf, en de rol is daarna niet te wijzigen. Toon in dat geval dezelfde neutrale tekst als bij een bekend adres.
+- [ ] **23. Menu en knoppen per rol** (`profiles.role`; toon niets rolgebonden zolang de rol laadt). Autobedrijf: `Transporteurs` (`/map`), `Ritten`, `Documenten`. Transporteur: `Kaart` (`/map`), `Ritten`, `Documenten`, `Chauffeur-app`. `Nieuwe rit` (2× op `/shipments`) en `Rit aanbieden` (`DriverSlideOver.tsx`) alleen voor autobedrijven. Gebruik overal `ROLE_LABELS` (`Handelaar` wordt `Autobedrijf`).
+- [ ] **24. `/map` per rol.**
+  - Autobedrijf: transporteurs, zoals nu. Roep `get_open_dealers` niet aan.
+  - Transporteur: standaard autobedrijven uit `get_open_dealers()` (andere pin dan een transporteur, met `open_count`), lijst links met bedrijfsnaam, plaats en aantal. Bij `company_name === null` toon `"Autobedrijf"`. Klik toont de ritten (`get_open_shipments()`, gefilterd op `shipment_ids`) met link naar `/shipments/[id]`. Vermeld `"Locatie bij benadering"`. Pins kunnen op exact hetzelfde punt liggen: spreid of groepeer ze. Er is geen realtime op ritten: opnieuw ophalen bij focus van het venster.
+  - Transporteur: schakelaar `"Andere transporteurs tonen"`, standaard uit (`get_live_drivers`).
+  - Niet geverifieerd: `"Uw account wordt gecontroleerd. Daarna ziet u autobedrijven met open ritten."` Bestaat de RPC nog niet: gewone foutmelding, geen demodata.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
@@ -184,6 +203,7 @@ Taken 16 t/m 18 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vana
 5. [ ] Eén volledige testrit op het echte domein, inclusief mails.
 6. [ ] Supabase > Authentication > Sign In / Providers > Email: minimale wachtwoordlengte op 10 (pas dit samen aan met `PASSWORD_MIN_LENGTH`). Laat "huidig wachtwoord verplicht" uit.
 7. [ ] Optioneel, bij eigen SMTP: laat de link in het mailsjabloon "Reset password" wijzen naar `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery`. Dan werkt de herstellink ook op een ander apparaat.
+8. [ ] `0010_open_dealer_map.sql` draaien vóór taak 24 live gaat. Verifieer nooit een autobedrijf dat zich als transporteur aanmeldt: een geverifieerd account ziet bedrijfsnaam en ophaalplaats van open ritten.
 
 ---
 

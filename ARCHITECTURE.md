@@ -76,6 +76,7 @@ Tabellen (volledige SQL in `supabase/migrations/0001_init.sql`):
 - `transition_shipment_status(p_shipment_id, p_new_status)`
 - `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)` (0005, compounds/locaties)
 - `get_open_shipments(p_shipment_id, p_limit)` (0008, open ritten zonder gevoelige velden)
+- `get_open_dealers()` (0010, autobedrijven met open ritten per ophaalplaats, alleen voor geverifieerde transporteurs)
 - `digital_cmr_enabled()` (0008, schakelaar; `false` = digitale CMR komt later)
 - `replace_shipment_photo(p_photo_id, p_storage_path, p_note, p_lat, p_lng)` (0008)
 - `verify_authorization(p_token)` (0006, publiek: QR-check afhaalmachtiging)
