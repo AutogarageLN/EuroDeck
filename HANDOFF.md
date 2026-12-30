@@ -176,7 +176,7 @@ Backend is klaar (SQL lokaal getest op PostgreSQL 16 + PostGIS, niet op de live 
 - **Migratie `0010_open_dealer_map.sql`:** RPC `get_open_dealers()` (geen argumenten) → `OpenDealer[]` (`src/types/database.ts`): `pin_id, company_name|null, pickup_city, pickup_country, pickup_lat, pickup_lng, open_count, shipment_ids[], latest_created_at`. Eén rij per autobedrijf per ophaalplaats, punt afgerond op 0,1 graad. Autobedrijven en niet-geverifieerde transporteurs krijgen `[]`. `shipment_ids` zijn dezelfde ID's als in `get_open_shipments()`.
 - **`src/lib/roles.ts`:** `SIGNUP_PATHS`, `ROLE_LABELS`, `ROLE_HOME`, `canOpenPage(role, pathname)`, `requiredRoleForPage(pathname)` en `SUBSCRIPTION_PRICES` per rol (nog geen betaling).
   - **Prijzen (besluit Léon 30-12), excl. btw, geen commissie:** autobedrijf € 99 per maand of € 1.068 per jaar (€ 89 per maand); transporteur € 39 per maand of € 420 per jaar (€ 35 per maand). Velden: `monthly_eur` en `yearly_eur` (vervangen `regular_eur`/`current_eur`). `SUBSCRIPTION_TRIAL_DAYS` = 30 dagen gratis, voor beide rollen.
-  - **Voor Antigravity:** haal bedragen altijd uit deze constanten en zet er "excl. btw" bij. De app kan nog niet afrekenen en houdt de proefperiode nog niet bij. Een homepage met prijzen is voorgesteld maar nog niet door Léon goedgekeurd: `/` verwijst nu door naar `/map`.
+  - **Voor Antigravity:** haal bedragen altijd uit deze constanten en zet er "excl. btw" bij. De app kan nog niet afrekenen en houdt de proefperiode nog niet bij. De homepage met prijzen is taak 44.
 - **Middleware:** `/driver` is alleen voor transporteurs, `/shipments/new` alleen voor autobedrijven. De andere rol gaat naar de eigen startpagina.
 - **`@/lib/validation`:** `signupSchema` en `signupMetadata(input)` (voor `options.data` van `signUp`). KvK/btw is verplicht (zie taak 25 voor de uitbreiding).
 
@@ -252,6 +252,11 @@ Taken Antigravity (op een nieuwe branch vanaf `main`; 0012 en 0013 staan live, d
 - [ ] **31. Adressen onthouden.** Na geslaagd opslaan op `/driver` voor vertrekpunt en bestemming `POST /api/locations/remember` (op de achtergrond, fout niet tonen). Niet voor een GPS-punt en niet voor een catalogusregel (`is_own: false`).
 - [ ] **32. Adresboek-scherm** (`/profile` of `/adresboek`, link bij het vertrekpunt; een nieuwe pagina ook toevoegen aan `PROTECTED_PAGE_PREFIXES`): lijst uit `/api/locations/own` met zoekveld, toevoegen (`POST /api/locations/import` met één regel), wijzigen, verwijderen met bevestiging, en `"Adressen inladen"`. Inladen: bestand kiezen → `parseAddressFile` → voorbeeld met aantal, overgeslagen regels met regelnummer en bij `countryAssumed > 0` de vraag welk land geldt → `"Toevoegen"`. Link `"Voorbeeldbestand downloaden"` met `ADDRESS_TEMPLATE_CSV`.
 - [ ] **33. Vertrek- en aankomstdatum.** Twee losse, optionele `<input type="date">` op `/driver`, gecontroleerd met `tripDatesSchema`, leeg = `null` in `driver_availability`. Vervang `expiresAtFromHours(...)` door `availabilityExpiresAt(...)`, zodat een rit van volgende week niet na 24 uur van de kaart verdwijnt, en toon `"Zichtbaar tot en met ..."`. Toon de datums op `/map` in de lijst en in `DriverSlideOver` (`"Vertrek 5 jan · Aankomst 7 jan"`), alleen als ze zijn ingevuld.
+
+#### Homepage (Claude, 30-12)
+Teksten en indeling goedgekeurd door Léon op 30-12.
+- [ ] **44. Openbare homepage op `/`** (Antigravity, branch `feat/ui-homepage`): teksten, bouwpunten en controlelijst staan in `docs/HOMEPAGE.md`. Bouwen kan nu. **Nog niet mergen** tot de bedrijfsgegevens van LN Capital er zijn en `/voorwaarden` en `/privacy` bestaan (taak 6).
+- Open bij Léon: adres, KVK-, btw-nummer en e-mailadres van LN Capital, de opzegtermijn, en wat er na een jaarabonnement gebeurt.
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
