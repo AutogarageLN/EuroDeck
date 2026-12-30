@@ -26,6 +26,9 @@ import { expiresAtFromHours, toEwktPoint } from "@/lib/validation";
 
 type DriverTab = "availability" | "open_shipments";
 type DurationHours = 12 | 24 | 48;
+type OpenRouteShipment = Omit<RouteShipment, "distance_m"> & {
+  distance_m: number | null;
+};
 
 const WEIGHT_PRESETS = [2000, 2400, 2800, 3200];
 
@@ -38,24 +41,35 @@ export default function DriverPage() {
 
   const [availabilityId, setAvailabilityId] = useState<string | null>(null);
   const [isActive, setIsActive] = useState<boolean>(true);
-  const [currentLabel, setCurrentLabel] = useState<string>("Eindhoven, NL");
-  const [currentCoords, setCurrentCoords] = useState({
-    lat: 51.4416,
-    lng: 5.4697,
-  });
+  const [currentLabel, setCurrentLabel] = useState<string>(() =>
+    supabaseReady ? "" : "Eindhoven, NL"
+  );
+  const [currentCoords, setCurrentCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(() => (supabaseReady ? null : { lat: 51.4416, lng: 5.4697 }));
 
-  const [destinationLabel, setDestinationLabel] =
-    useState<string>("Düsseldorf, DE");
+  const [destinationLabel, setDestinationLabel] = useState<string>(() =>
+    supabaseReady ? "" : "Düsseldorf, DE"
+  );
   const [destinationCoords, setDestinationCoords] = useState<{
     lat: number;
     lng: number;
-  } | null>({ lat: 51.2277, lng: 6.7735 });
+  } | null>(() => (supabaseReady ? null : { lat: 51.2277, lng: 6.7735 }));
 
-  const [freeSpots, setFreeSpots] = useState<number>(2);
-  const [maxWeightKg, setMaxWeightKg] = useState<number>(2600);
-  const [trailerType, setTrailerType] = useState<TrailerType>("double_deck");
-  const [hasWinch, setHasWinch] = useState<boolean>(true);
-  const [truckPlate, setTruckPlate] = useState<string>("V-123-AB");
+  const [freeSpots, setFreeSpots] = useState<number>(() =>
+    supabaseReady ? 1 : 2
+  );
+  const [maxWeightKg, setMaxWeightKg] = useState<number>(() =>
+    supabaseReady ? 2400 : 2600
+  );
+  const [trailerType, setTrailerType] = useState<TrailerType>(() =>
+    supabaseReady ? "single_deck" : "double_deck"
+  );
+  const [hasWinch, setHasWinch] = useState<boolean>(() => !supabaseReady);
+  const [truckPlate, setTruckPlate] = useState<string>(() =>
+    supabaseReady ? "" : "V-123-AB"
+  );
   const [note, setNote] = useState<string>("");
   const [durationHours, setDurationHours] = useState<DurationHours>(24);
 
@@ -67,8 +81,8 @@ export default function DriverPage() {
     text: string;
   } | null>(null);
 
-  const [routeShipments, setRouteShipments] = useState<RouteShipment[]>(() =>
-    supabaseReady ? [] : DEMO_ROUTE_SHIPMENTS
+  const [routeShipments, setRouteShipments] = useState<OpenRouteShipment[]>(
+    () => (supabaseReady ? [] : DEMO_ROUTE_SHIPMENTS)
   );
   const [shipmentsAreDemo, setShipmentsAreDemo] = useState(!supabaseReady);
   const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
@@ -123,10 +137,32 @@ export default function DriverPage() {
       if (!cancelled && data) {
         setAvailabilityId(data.id);
         setIsActive(Boolean(data.is_active));
-        setCurrentLabel(data.current_label || "Eindhoven, NL");
-        if (data.destination_label) setDestinationLabel(data.destination_label);
+        const loadedLabel = data.current_label || "";
+        setCurrentLabel(loadedLabel);
+        if (loadedLabel) {
+          const cityPart = loadedLabel.split(",")[0].trim().toLowerCase();
+          const curMatch = EUROPE_CITIES.find(
+            (c) =>
+              c.label === loadedLabel || c.city.toLowerCase() === cityPart
+          );
+          if (curMatch) {
+            setCurrentCoords({ lat: curMatch.lat, lng: curMatch.lng });
+          }
+        }
+        const loadedDest = data.destination_label || "";
+        setDestinationLabel(loadedDest);
+        if (loadedDest) {
+          const destPart = loadedDest.split(",")[0].trim().toLowerCase();
+          const destMatch = EUROPE_CITIES.find(
+            (c) =>
+              c.label === loadedDest || c.city.toLowerCase() === destPart
+          );
+          if (destMatch) {
+            setDestinationCoords({ lat: destMatch.lat, lng: destMatch.lng });
+          }
+        }
         setFreeSpots(data.free_spots ?? 1);
-        setMaxWeightKg(data.max_weight_kg ?? 2500);
+        setMaxWeightKg(data.max_weight_kg ?? 2400);
         setTrailerType((data.trailer_type as TrailerType) ?? "single_deck");
         setHasWinch(Boolean(data.has_winch));
         setTruckPlate(data.truck_plate ?? "");
@@ -149,57 +185,63 @@ export default function DriverPage() {
 
     setLoadingShipments(true);
     try {
-      const dest = destinationCoords ?? {
-        lat: currentCoords.lat + 0.05,
-        lng: currentCoords.lng + 0.05,
-      };
-      const routeGeoJson = JSON.stringify({
-        type: "LineString",
-        coordinates: [
-          [currentCoords.lng, currentCoords.lat],
-          [dest.lng, dest.lat],
-        ],
-      });
-      const { data, error } = await supabase.rpc("find_shipments_along_route", {
-        route_geojson: routeGeoJson,
-        radius_meters: 35000,
-      });
-      if (!error && Array.isArray(data) && data.length > 0) {
-        setRouteShipments(data as RouteShipment[]);
+      if (currentCoords) {
+        const dest = destinationCoords ?? {
+          lat: currentCoords.lat + 0.05,
+          lng: currentCoords.lng + 0.05,
+        };
+        const routeGeoJson = JSON.stringify({
+          type: "LineString",
+          coordinates: [
+            [currentCoords.lng, currentCoords.lat],
+            [dest.lng, dest.lat],
+          ],
+        });
+        const { data, error } = await supabase.rpc(
+          "find_shipments_along_route",
+          {
+            route_geojson: routeGeoJson,
+            radius_meters: 35000,
+          }
+        );
+        if (!error && Array.isArray(data) && data.length > 0) {
+          setRouteShipments(data as OpenRouteShipment[]);
+          setShipmentsAreDemo(false);
+          return;
+        }
+      }
+
+      // Gebruik de RPC get_open_shipments (veilig vóór match & zonder misleidende 0.0 km)
+      const { data: openData, error: openErr } = await supabase.rpc(
+        "get_open_shipments",
+        { p_limit: 50 }
+      );
+
+      if (!openErr && Array.isArray(openData)) {
+        setRouteShipments(
+          (openData as OpenShipment[]).map((s) => ({
+            id: s.id,
+            reference_code: s.reference_code,
+            make: s.make,
+            model: s.model,
+            weight_kg: s.weight_kg,
+            is_running: s.is_running,
+            requires_winch: s.requires_winch,
+            pickup_city: s.pickup_city,
+            pickup_country: s.pickup_country,
+            pickup_lat: currentCoords?.lat ?? 0,
+            pickup_lng: currentCoords?.lng ?? 0,
+            dropoff_city: s.dropoff_city,
+            dropoff_country: s.dropoff_country,
+            pricing_mode: s.pricing_mode,
+            target_price_eur: s.target_price_eur,
+            distance_m: null,
+          }))
+        );
         setShipmentsAreDemo(false);
       } else {
-        // Gebruik de RPC get_open_shipments (veilig vóór match & klaar voor 0009)
-        const { data: openData, error: openErr } = await supabase.rpc(
-          "get_open_shipments",
-          { p_limit: 50 }
-        );
-
-        if (!openErr && Array.isArray(openData)) {
-          setRouteShipments(
-            (openData as OpenShipment[]).map((s) => ({
-              id: s.id,
-              reference_code: s.reference_code,
-              make: s.make,
-              model: s.model,
-              weight_kg: s.weight_kg,
-              is_running: s.is_running,
-              requires_winch: s.requires_winch,
-              pickup_city: s.pickup_city,
-              pickup_country: s.pickup_country,
-              pickup_lat: currentCoords.lat,
-              pickup_lng: currentCoords.lng,
-              dropoff_city: s.dropoff_city,
-              dropoff_country: s.dropoff_country,
-              pricing_mode: s.pricing_mode,
-              target_price_eur: s.target_price_eur,
-              distance_m: 0,
-            }))
-          );
-          setShipmentsAreDemo(false);
-        } else {
-          setRouteShipments([]);
-          setShipmentsAreDemo(false);
-        }
+        setRouteShipments([]);
+        setShipmentsAreDemo(false);
       }
     } catch {
       setRouteShipments([]);
@@ -216,7 +258,7 @@ export default function DriverPage() {
   }, [activeTab, fetchRouteShipments]);
 
   const distanceKm = useMemo(() => {
-    if (!destinationCoords) return null;
+    if (!currentCoords || !destinationCoords) return null;
     return Math.round(
       haversineKm(
         currentCoords.lat,
@@ -229,6 +271,10 @@ export default function DriverPage() {
 
   const handleSelectCurrentCity = (label: string) => {
     setCurrentLabel(label);
+    if (!label) {
+      setCurrentCoords(null);
+      return;
+    }
     const match = EUROPE_CITIES.find((c) => c.label === label);
     if (match) setCurrentCoords({ lat: match.lat, lng: match.lng });
     setGpsNote(null);
@@ -269,9 +315,18 @@ export default function DriverPage() {
     );
   };
 
+  const canSaveAvailability = Boolean(currentCoords && currentLabel.trim());
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setFeedback(null);
+    if (!currentCoords || !currentLabel.trim()) {
+      setFeedback({
+        type: "error",
+        text: "Kies eerst een vertrekpunt via GPS of de stedenlijst.",
+      });
+      return;
+    }
     setSaving(true);
     const nextExpires = expiresAtFromHours(durationHours);
 
@@ -343,7 +398,7 @@ export default function DriverPage() {
     }
   };
 
-  const handleAcceptFixed = async (shipment: RouteShipment) => {
+  const handleAcceptFixed = async (shipment: OpenRouteShipment) => {
     setFeedback(null);
     const supabase = getSupabaseBrowserClient();
     if (!supabase || shipmentsAreDemo) {
@@ -528,9 +583,12 @@ export default function DriverPage() {
                   onChange={(e) => handleSelectCurrentCity(e.target.value)}
                   className="h-12 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 >
-                  {!EUROPE_CITIES.some((c) => c.label === currentLabel) && (
-                    <option value="">{currentLabel}</option>
-                  )}
+                  <option value="">
+                    {currentLabel &&
+                    !EUROPE_CITIES.some((c) => c.label === currentLabel)
+                      ? currentLabel
+                      : "Kies een stad of gebruik GPS..."}
+                  </option>
                   {EUROPE_CITIES.map((c) => (
                     <option key={c.label} value={c.label}>
                       {c.label}
@@ -711,13 +769,20 @@ export default function DriverPage() {
             </div>
           </section>
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex min-h-[50px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
-          >
-            {saving ? "Bijwerken..." : "Bijwerken op kaart"}
-          </button>
+          <div className="space-y-1.5">
+            {!canSaveAvailability && (
+              <p className="text-center text-[12px] text-[var(--text-secondary)]">
+                Kies eerst een vertrekpunt (GPS of stad) om op te slaan.
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={saving || !canSaveAvailability}
+              className="flex min-h-[50px] w-full items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-5 text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? "Bijwerken..." : "Bijwerken op kaart"}
+            </button>
+          </div>
         </form>
       ) : (
         <section className="space-y-3">
@@ -755,8 +820,12 @@ export default function DriverPage() {
                         <span className="font-semibold text-[var(--text-primary)]">
                           {s.reference_code}
                         </span>
-                        <span>·</span>
-                        <span>{(s.distance_m / 1000).toFixed(1)} km</span>
+                        {s.distance_m != null && (
+                          <>
+                            <span>·</span>
+                            <span>{(s.distance_m / 1000).toFixed(1)} km</span>
+                          </>
+                        )}
                       </div>
                       <h2 className="mt-1 text-[15px] font-semibold text-[var(--text-primary)]">
                         {s.make} {s.model}
