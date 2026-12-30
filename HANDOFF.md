@@ -202,15 +202,6 @@ Taken Antigravity (afgerond op `feat/ui-rollen`):
 - [x] **27. `/admin` voor beide rollen:** volledig over op `GET /api/admin/companies`, `GET /api/admin/companies/[id]/document` en `POST /api/admin/companies/[id]/verify` (ook de menulink-check in `AppShell.tsx` gebruikt nu `/api/admin/companies?limit=1` — **de oude `/api/admin/transporters`-routes worden nergens meer door de UI aangeroepen en mogen weg**). Filter op rol & status, KvK/btw/land, `"Bewijs bekijken"` in nieuw tabblad, `"Goedkeuren"` met `document_id` of aparte bevestiging met `without_document: true`, `"Afwijzen"` / `"Intrekken"` met verplichte reden, automatische lijstverversing bij `409 document_changed`, en de waarschuwing bij transporteurs.
 - [x] **28. `/profile`:** controleert vóór opslaan of een goedgekeurd bedrijf bedrijfsnaam, land, ingevuld KvK- of btw-nummer wijzigt (conform `protect_profile_fields` in `0011`), toont de waarschuwing `"Na deze wijziging controleren we uw bedrijf opnieuw. Tot die tijd kunt u geen ritten plaatsen of bekijken."` en vraagt expliciete bevestiging vóór het opslaan.
 
-#### Controle van `feat/ui-rollen` (Claude, 30-12)
-Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lokale Supabase (Auth, PostgREST, Storage, migraties 0001 t/m 0011): aanmelden, e-mail bevestigen, bewijs uploaden en vervangen, afwijzen, goedkeuren, intrekken, kaart en menu per rol. Hersteld:
-- **Inloggen kwam terug op `/login`:** het logo linkt naar `/map`, Next haalt die pagina vooraf op en bewaart de omleiding naar `/login`. Gebruik na in- en uitloggen `window.location.assign(...)`, geen `router.push`. Alleen zichtbaar in een productiebuild.
-- **Reden bij intrekken:** werd niet bewaard; het bedrijf ziet hem nu net als bij afwijzen.
-- `/aanmelden/bewijs` staat in `PROTECTED_PAGE_PREFIXES`; de oude `/api/admin/transporters`-routes zijn weg.
-
-Open voor Antigravity (niet dringend):
-- [ ] **29. `/map`, transporteur:** vraagt 500 open ritten op, maar `get_open_shipments` geeft er maximaal 200. Boven de 200 kan een autobedrijf ten onrechte `"Geen open ritten meer gevonden"` tonen. Haal bij een klik de ontbrekende ritten op met `p_shipment_id`.
-
 #### Modellenlijst: merk, model, uitvoering (Claude, 30-12)
 Verzoek Léon: kiezen uit merk → model → hoofduitvoering en dan gewicht en maten laten invullen, **ook zonder Nederlands kenteken**. Oorzaak van het handmatige invullen: `/shipments/new` vult nu alleen in na een klik op "RDW check" en alleen bij een NL-kenteken.
 
@@ -227,6 +218,16 @@ Taken Antigravity (nummers 30 t/m 39 zijn voor het adresboek):
   - `rdw_verified` blijft `false` bij invullen via de lijst. `model` op de rit blijft de modelnaam, bijv. `"Golf"`.
 - [ ] **41. `/shipments/new`: NL-kenteken automatisch opzoeken** zodra er 6 tekens staan (`normalizePlate`, 400 ms wachten, oude aanvraag afbreken). De knop blijft voor opnieuw proberen. Bij `{ found: false }` en bij een buitenlands kenteken verwijzen naar de keuzelijst in plaats van *"Vul gegevens handmatig in"*.
 - [ ] **42. Uitleg bovenaan `/shipments/new` aanpassen:** *"Vul een Nederlands kenteken in of kies merk, model en uitvoering. Gewicht en maten vullen we dan in."*
+- [ ] **43. Teksten op `/shipments/new` en `/shipments/[id]`:** noem de RDW nergens meer op het scherm (zie de bijsluiter hierboven). `"RDW check"` → `"Kentekencheck"`, `"RDW geverifieerd"` → `"Kenteken gecontroleerd"`, `"Nederland (NL) — RDW"` → `"Nederland (NL)"`. Pas ook de meldingen aan (`"RDW gevonden"`, `"RDW niet bereikbaar"`, `"RDW-lookup"`), bijv. `"Kenteken gevonden"` en `"Kentekencheck niet bereikbaar"`. Veldnamen als `rdw_verified` en de route `/api/rdw` blijven gelijk.
+
+#### Controle van `feat/ui-rollen` (Claude, 30-12)
+Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lokale Supabase (Auth, PostgREST, Storage, migraties 0001 t/m 0011): aanmelden, e-mail bevestigen, bewijs uploaden en vervangen, afwijzen, goedkeuren, intrekken, kaart en menu per rol. Hersteld:
+- **Inloggen kwam terug op `/login`:** het logo linkt naar `/map`, Next haalt die pagina vooraf op en bewaart de omleiding naar `/login`. Gebruik na in- en uitloggen `window.location.assign(...)`, geen `router.push`. Alleen zichtbaar in een productiebuild.
+- **Reden bij intrekken:** werd niet bewaard; het bedrijf ziet hem nu net als bij afwijzen.
+- `/aanmelden/bewijs` staat in `PROTECTED_PAGE_PREFIXES`; de oude `/api/admin/transporters`-routes zijn weg.
+
+Open voor Antigravity (niet dringend):
+- [ ] **29. `/map`, transporteur:** vraagt 500 open ritten op, maar `get_open_shipments` geeft er maximaal 200. Boven de 200 kan een autobedrijf ten onrechte `"Geen open ritten meer gevonden"` tonen. Haal bij een klik de ontbrekende ritten op met `p_shipment_id`.
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
