@@ -11,9 +11,67 @@ import {
 } from "@/components/lib/supabase-browser";
 import {
   SHIPMENT_STATUS_LABELS,
+  type OpenShipment,
   type ShipmentRow,
   type ShipmentStatus,
+  type UserRole,
 } from "@/components/lib/types";
+
+function openShipmentToRow(open: OpenShipment): ShipmentRow {
+  return {
+    id: open.id,
+    reference_code: open.reference_code,
+    dealer_id: "",
+    transporter_id: null,
+    status: open.status,
+    vehicle_country: open.vehicle_country,
+    license_plate: null,
+    vin: null,
+    make: open.make,
+    model: open.model,
+    color: open.color,
+    weight_kg: open.weight_kg,
+    length_mm: open.length_mm,
+    width_mm: open.width_mm ?? null,
+    height_mm: open.height_mm ?? null,
+    is_running: open.is_running,
+    requires_winch: open.requires_winch,
+    rdw_verified: false,
+    pickup_company: null,
+    pickup_address: "",
+    pickup_city: open.pickup_city,
+    pickup_postal_code: null,
+    pickup_country: open.pickup_country,
+    pickup_contact_name: null,
+    pickup_contact_phone: null,
+    pickup_contact_email: null,
+    pickup_reference: null,
+    pickup_location_id: null,
+    pickup_location: "",
+    pickup_window_start: open.pickup_window_start,
+    pickup_window_end: open.pickup_window_end,
+    dropoff_company: null,
+    dropoff_address: "",
+    dropoff_city: open.dropoff_city,
+    dropoff_postal_code: null,
+    dropoff_country: open.dropoff_country,
+    dropoff_contact_name: null,
+    dropoff_contact_phone: null,
+    dropoff_location_id: null,
+    dropoff_location: "",
+    dropoff_window_end: open.dropoff_window_end,
+    pricing_mode: open.pricing_mode,
+    target_price_eur: open.target_price_eur,
+    agreed_price_eur: null,
+    sender_instructions: null,
+    matched_at: null,
+    loaded_at: null,
+    delivered_at: null,
+    cancelled_at: null,
+    created_at: open.created_at,
+    updated_at: open.created_at,
+  };
+}
 
 const STATUS_TABS: Array<{ key: ShipmentStatus | "all"; label: string }> = [
   { key: "all", label: "Alle" },
@@ -44,6 +102,9 @@ export default function ShipmentsPage() {
     supabaseReady ? [] : DEMO_SHIPMENTS
   );
   const [loading, setLoading] = useState(supabaseReady);
+  const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<ShipmentStatus | "all">("all");
   const [search, setSearch] = useState("");
 
@@ -77,23 +138,79 @@ export default function ShipmentsPage() {
         } = await supabase.auth.getUser();
         if (!user) {
           if (!cancelled) {
-            setShipments(loadDemoFromSession());
+            setShipments([]);
             setLoading(false);
           }
           return;
         }
+
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("role, is_verified")
+          .eq("id", user.id)
+          .single();
+        const role: UserRole =
+          prof?.role === "transporter" ? "transporter" : "dealer";
+        const verified = Boolean(prof?.is_verified);
+
+        if (role === "transporter") {
+          const [ownRes, openRes] = await Promise.all([
+            supabase
+              .from("shipments")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(100),
+            supabase.rpc("get_open_shipments", { p_limit: 100 }),
+          ]);
+
+          if (!cancelled) {
+            setUserRole(role);
+            setUserIsVerified(verified);
+            if (ownRes.error && openRes.error) {
+              setLoadError("Kon ritten niet ophalen. Probeer het later opnieuw.");
+              setShipments([]);
+            } else {
+              const merged = new Map<string, ShipmentRow>();
+              for (const row of (ownRes.data ?? []) as ShipmentRow[]) {
+                merged.set(row.id, row);
+              }
+              for (const open of (openRes.data ?? []) as OpenShipment[]) {
+                if (!merged.has(open.id)) {
+                  merged.set(open.id, openShipmentToRow(open));
+                }
+              }
+              const list = Array.from(merged.values()).sort((a, b) =>
+                b.created_at.localeCompare(a.created_at)
+              );
+              setShipments(list);
+              setLoadError(null);
+            }
+            setLoading(false);
+          }
+          return;
+        }
+
         const { data, error } = await supabase
           .from("shipments")
           .select("*")
           .order("created_at", { ascending: false })
           .limit(100);
         if (!cancelled) {
-          setShipments(!error && Array.isArray(data) ? data : loadDemoFromSession());
+          setUserRole(role);
+          setUserIsVerified(verified);
+          if (error) {
+            setLoadError("Kon ritten niet ophalen. Probeer het later opnieuw.");
+            setShipments([]);
+          } else {
+            setShipments(Array.isArray(data) ? data : []);
+            setLoadError(null);
+          }
           setLoading(false);
         }
       } catch {
         if (!cancelled) {
-          setShipments(loadDemoFromSession());
+          setLoadError("Kon ritten niet ophalen. Probeer het later opnieuw.");
+          setShipments([]);
           setLoading(false);
         }
       }
@@ -238,6 +355,22 @@ export default function ShipmentsPage() {
         </div>
       </div>
 
+      {/* Unverified Transporter Notice */}
+      {supabaseReady &&
+        !loading &&
+        userRole === "transporter" &&
+        !userIsVerified && (
+          <div className="rounded-[8px] border border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 px-4 py-3 text-[13px] text-[var(--status-warning)]">
+            Uw account wordt gecontroleerd. Daarna ziet u open ritten.
+          </div>
+        )}
+
+      {loadError && (
+        <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-4 py-3 text-[13px] text-[var(--status-danger)]">
+          {loadError}
+        </div>
+      )}
+
       {/* Content */}
       {loading ? (
         <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
@@ -251,18 +384,26 @@ export default function ShipmentsPage() {
       ) : filtered.length === 0 ? (
         <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center">
           <p className="text-[14px] font-medium text-[var(--text-primary)]">
-            Geen ritten gevonden
+            {userRole === "transporter" && !userIsVerified
+              ? "Uw account wordt gecontroleerd"
+              : "Geen ritten gevonden"}
           </p>
           <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-            Pas uw filter aan of maak een nieuwe transportopdracht aan.
+            {userRole === "transporter" && !userIsVerified
+              ? "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
+              : userRole === "transporter"
+              ? "Er zijn op dit moment geen ritten binnen dit filter."
+              : "Pas uw filter aan of maak een nieuwe transportopdracht aan."}
           </p>
-          <Link
-            href="/shipments/new"
-            className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Nieuwe rit
-          </Link>
+          {userRole !== "transporter" && (
+            <Link
+              href="/shipments/new"
+              className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nieuwe rit
+            </Link>
+          )}
         </div>
       ) : (
         <>

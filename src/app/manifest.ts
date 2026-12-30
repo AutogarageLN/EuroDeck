@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "EuroDeck — Autotransport & Digitale CMR",
+    name: "EuroDeck — Europees B2B Autotransport",
     short_name: "EuroDeck",
     description:
-      "B2B Europees autotransportplatform met live beschikbaarheidskaart, afhaalmachtigingen en digitale CMR.",
+      "B2B Europees autotransportplatform met live beschikbaarheidskaart, afhaalmachtigingen en fotoregistratie.",
     start_url: "/driver",
     scope: "/",
     display: "standalone",

@@ -187,7 +187,7 @@ export default function ProfilePage() {
             Profiel &amp; bedrijfsgegevens
           </h1>
           <p className="mt-0.5 text-[13px] text-[var(--text-secondary)]">
-            Wordt gebruikt op afhaalmachtigingen en CMR-vrachtbrieven.
+            Wordt gebruikt op afhaalmachtigingen en transportdocumenten.
           </p>
         </div>
         {!loading && (

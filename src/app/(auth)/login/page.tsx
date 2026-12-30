@@ -180,7 +180,7 @@ function LoginFormContent() {
             <EuroDeckLogo />
           </Link>
           <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
-            Europees B2B autotransport &amp; digitale CMR
+            Europees B2B autotransport, live kaart &amp; afhaalmachtigingen
           </p>
         </div>
 

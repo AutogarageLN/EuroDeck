@@ -11,9 +11,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "EuroDeck — Europees Autotransport & Digitale CMR",
+  title: "EuroDeck — Europees B2B Autotransport",
   description:
-    "B2B autotransportplatform voor planners, autohandelaren en chauffeurs met live beschikbaarheidskaart, afhaalmachtigingen en digitale CMR-registratie.",
+    "B2B autotransportplatform voor planners, autohandelaren en chauffeurs met live beschikbaarheidskaart, afhaalmachtigingen en fotoregistratie.",
   applicationName: "EuroDeck",
   appleWebApp: {
     capable: true,

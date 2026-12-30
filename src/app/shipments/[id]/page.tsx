@@ -9,8 +9,10 @@ import {
   Check,
   Download,
   ExternalLink,
+  FileText,
   Lock,
   Mail,
+  Upload,
 } from "lucide-react";
 import {
   DEMO_DOCUMENTS,
@@ -26,6 +28,7 @@ import {
 import {
   SHIPMENT_STATUS_LABELS,
   type DocLang,
+  type OpenShipment,
   type PhotoPhase,
   type ShipmentOfferRow,
   type ShipmentPhotoRow,
@@ -70,6 +73,65 @@ const CMR_SIGN_STATUS_LABELS: Record<CmrSignStatus, string> = {
   completed: "Volledig ondertekend",
 };
 
+const CMR_COMING_SOON_MSG =
+  "Digitale CMR komt in een latere update. Gebruik voor deze rit een papieren CMR.";
+
+function openShipmentToRow(open: OpenShipment): ShipmentRow {
+  return {
+    id: open.id,
+    reference_code: open.reference_code,
+    dealer_id: "",
+    transporter_id: null,
+    status: open.status,
+    vehicle_country: open.vehicle_country,
+    license_plate: null,
+    vin: null,
+    make: open.make,
+    model: open.model,
+    color: open.color,
+    weight_kg: open.weight_kg,
+    length_mm: open.length_mm,
+    width_mm: open.width_mm ?? null,
+    height_mm: open.height_mm ?? null,
+    is_running: open.is_running,
+    requires_winch: open.requires_winch,
+    rdw_verified: false,
+    pickup_company: null,
+    pickup_address: "",
+    pickup_city: open.pickup_city,
+    pickup_postal_code: null,
+    pickup_country: open.pickup_country,
+    pickup_contact_name: null,
+    pickup_contact_phone: null,
+    pickup_contact_email: null,
+    pickup_reference: null,
+    pickup_location_id: null,
+    pickup_location: "",
+    pickup_window_start: open.pickup_window_start,
+    pickup_window_end: open.pickup_window_end,
+    dropoff_company: null,
+    dropoff_address: "",
+    dropoff_city: open.dropoff_city,
+    dropoff_postal_code: null,
+    dropoff_country: open.dropoff_country,
+    dropoff_contact_name: null,
+    dropoff_contact_phone: null,
+    dropoff_location_id: null,
+    dropoff_location: "",
+    dropoff_window_end: open.dropoff_window_end,
+    pricing_mode: open.pricing_mode,
+    target_price_eur: open.target_price_eur,
+    agreed_price_eur: null,
+    sender_instructions: null,
+    matched_at: null,
+    loaded_at: null,
+    delivered_at: null,
+    cancelled_at: null,
+    created_at: open.created_at,
+    updated_at: open.created_at,
+  };
+}
+
 function getErrorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   if (typeof err === "object" && err !== null && "message" in err) {
@@ -102,6 +164,9 @@ export default function ShipmentDetailPage() {
   const [userRole, setUserRole] = useState<UserRole>("dealer");
   const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
   const [userId, setUserId] = useState<string>("demo-user-0000");
+  const [digitalCmrEnabled, setDigitalCmrEnabled] = useState<boolean>(false);
+  const [isRedactedOpen, setIsRedactedOpen] = useState<boolean>(false);
+  const [notFound, setNotFound] = useState<boolean>(false);
   const [isDemoMode, setIsDemoMode] = useState(!supabaseReady);
   const [loading, setLoading] = useState(true);
 
@@ -119,6 +184,14 @@ export default function ShipmentDetailPage() {
   const [authTruckPlate, setAuthTruckPlate] = useState("V-123-AB");
   const [authDriverName, setAuthDriverName] = useState("");
   const [authIdNote, setAuthIdNote] = useState("ID ter plaatse gecontroleerd");
+
+  const [authUploadOpen, setAuthUploadOpen] = useState(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadNoIdCopy, setUploadNoIdCopy] = useState(false);
+  const [uploadLang, setUploadLang] = useState<DocLang>("nl");
+  const [uploadTruckPlate, setUploadTruckPlate] = useState("");
+  const [uploadDriverName, setUploadDriverName] = useState("");
+  const [uploadingAuth, setUploadingAuth] = useState(false);
 
   const [activePhase, setActivePhase] = useState<PhotoPhase>("pickup");
   const [cmrLang, setCmrLang] = useState<DocLang>("nl");
@@ -168,7 +241,7 @@ export default function ShipmentDetailPage() {
     };
 
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || shipmentId.startsWith("demo-")) {
+    if (!supabase) {
       loadFromDemo();
       return;
     }
@@ -178,21 +251,28 @@ export default function ShipmentDetailPage() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) {
-        loadFromDemo();
+        setShipment(null);
+        setNotFound(true);
+        setIsDemoMode(false);
         return;
       }
 
       setUserId(user.id);
-      const { data: prof } = await supabase
-        .from("profiles")
-        .select("role, contact_name, is_verified")
-        .eq("id", user.id)
-        .single();
+      const [profRes, cmrFlagRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("role, contact_name, is_verified")
+          .eq("id", user.id)
+          .single(),
+        supabase.rpc("digital_cmr_enabled"),
+      ]);
+      const prof = profRes.data;
       if (prof?.role) setUserRole(prof.role);
       setUserIsVerified(Boolean(prof?.is_verified));
       if (prof?.contact_name) {
         setSignerName((prev) => prev || prof.contact_name);
       }
+      setDigitalCmrEnabled(!cmrFlagRes.error && cmrFlagRes.data === true);
 
       const { data: shipData, error: shipErr } = await supabase
         .from("shipments")
@@ -201,11 +281,43 @@ export default function ShipmentDetailPage() {
         .single();
 
       if (shipErr || !shipData) {
-        loadFromDemo();
+        // After migration 0009, open shipments are read via get_open_shipments RPC
+        const { data: openRows, error: openErr } = await supabase.rpc(
+          "get_open_shipments",
+          { p_shipment_id: shipmentId, p_limit: 1 }
+        );
+        const openRow =
+          !openErr && Array.isArray(openRows) && openRows.length > 0
+            ? (openRows[0] as OpenShipment)
+            : null;
+
+        if (!openRow) {
+          setShipment(null);
+          setIsRedactedOpen(false);
+          setNotFound(true);
+          setIsDemoMode(false);
+          return;
+        }
+
+        setShipment(openShipmentToRow(openRow));
+        setIsRedactedOpen(true);
+        setNotFound(false);
+        setIsDemoMode(false);
+        setPhotos([]);
+        setDocuments([]);
+
+        const { data: ownOffers } = await supabase
+          .from("shipment_offers")
+          .select("*")
+          .eq("shipment_id", shipmentId)
+          .order("created_at", { ascending: false });
+        setOffers((ownOffers ?? []) as ShipmentOfferRow[]);
         return;
       }
 
       setShipment(shipData);
+      setIsRedactedOpen(false);
+      setNotFound(false);
       setIsDemoMode(false);
       const nextPhase: PhotoPhase =
         shipData.status === "loaded" || shipData.status === "delivered"
@@ -248,7 +360,9 @@ export default function ShipmentDetailPage() {
         setBox19(latestCmr.special_agreements_box19 ?? "");
       }
     } catch {
-      loadFromDemo();
+      setShipment(null);
+      setNotFound(true);
+      setIsDemoMode(false);
     } finally {
       setLoading(false);
     }
@@ -289,7 +403,7 @@ export default function ShipmentDetailPage() {
   const canConfirmLoaded =
     shipment?.status === "matched" &&
     pickupMissing.length === 0 &&
-    pickupSignaturesReady;
+    (!digitalCmrEnabled || pickupSignaturesReady);
 
   const dropoffSignatureReady = Boolean(
     latestCmr?.dropoff_consignee_signature_path
@@ -297,7 +411,7 @@ export default function ShipmentDetailPage() {
   const canConfirmDelivered =
     shipment?.status === "loaded" &&
     dropoffMissing.length === 0 &&
-    dropoffSignatureReady;
+    (!digitalCmrEnabled || dropoffSignatureReady);
 
   const handleAcceptFixed = async () => {
     if (!shipment) return;
@@ -323,6 +437,7 @@ export default function ShipmentDetailPage() {
       });
       if (error) throw error;
       if (data) setShipment(data);
+      await loadData();
       setAvisoAutoOpen(true);
       setFeedback({ type: "success", text: "Rit geaccepteerd. U kunt nu direct een aviso versturen." });
     } catch (err) {
@@ -599,8 +714,153 @@ export default function ShipmentDetailPage() {
     }
   };
 
+  const handleUploadAuthorization = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shipment) return;
+    setFeedback(null);
+
+    if (!uploadFile) {
+      setFeedback({ type: "error", text: "Kies eerst een PDF-bestand." });
+      return;
+    }
+    if (
+      uploadFile.type !== "application/pdf" &&
+      !uploadFile.name.toLowerCase().endsWith(".pdf")
+    ) {
+      setFeedback({
+        type: "error",
+        text: "Alleen PDF-bestanden zijn toegestaan.",
+      });
+      return;
+    }
+    if (uploadFile.size > 4 * 1024 * 1024) {
+      setFeedback({
+        type: "error",
+        text: "Bestand is te groot (maximaal 4 MB).",
+      });
+      return;
+    }
+    if (!uploadNoIdCopy) {
+      setFeedback({
+        type: "error",
+        text: "Bevestig eerst dat het bestand geen kopie van een identiteitsbewijs of BSN bevat.",
+      });
+      return;
+    }
+
+    setUploadingAuth(true);
+    try {
+      if (isDemoMode) {
+        const docNumber = `AUTH-UP-${Math.floor(1000 + Math.random() * 9000)}`;
+        setDocuments((prev) => [
+          {
+            id: `demo-upload-${Date.now()}`,
+            shipment_id: shipment.id,
+            created_by: userId,
+            doc_type: "authorization",
+            doc_number: docNumber,
+            language: uploadLang,
+            source: "uploaded",
+            original_filename: uploadFile.name,
+            payload_json: {},
+            pdf_storage_path: `${shipment.id}/authorization_${docNumber}.pdf`,
+            reservations_box18: null,
+            special_agreements_box19: null,
+            pickup_sender_name: null,
+            pickup_sender_signature_path: null,
+            pickup_carrier_name: null,
+            pickup_carrier_signature_path: null,
+            pickup_signed_at: null,
+            pickup_lat: null,
+            pickup_lng: null,
+            dropoff_consignee_name: null,
+            dropoff_consignee_signature_path: null,
+            dropoff_signed_at: null,
+            dropoff_lat: null,
+            dropoff_lng: null,
+            auth_truck_plate: uploadTruckPlate.trim() || null,
+            auth_driver_full_name: uploadDriverName.trim() || null,
+            auth_id_note: null,
+            emailed_to: [],
+            created_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+        setAuthUploadOpen(false);
+        setUploadFile(null);
+        setUploadNoIdCopy(false);
+        setFeedback({
+          type: "success",
+          text: `Eigen volmacht "${uploadFile.name}" opgeslagen (demo-modus).`,
+        });
+        return;
+      }
+
+      const form = new FormData();
+      form.append("file", uploadFile);
+      form.append("shipment_id", shipment.id);
+      form.append("no_id_copy", "true");
+      form.append("language", uploadLang);
+      if (uploadTruckPlate.trim()) {
+        form.append("truck_plate", uploadTruckPlate.trim());
+      }
+      if (uploadDriverName.trim()) {
+        form.append("driver_full_name", uploadDriverName.trim());
+      }
+
+      const res = await fetch("/api/documents/authorization/upload", {
+        method: "POST",
+        body: form,
+      });
+      const body = (await res.json().catch(() => null)) as {
+        doc_number?: string;
+        error?: string;
+        code?: string;
+      } | null;
+
+      if (!res.ok) {
+        if (res.status === 413 || body?.code === "file_too_large") {
+          throw new Error("Bestand is te groot (maximaal 4 MB).");
+        }
+        if (body?.code === "invalid_pdf") {
+          throw new Error("Alleen geldige PDF-bestanden zijn toegestaan.");
+        }
+        if (res.status === 409) {
+          throw new Error(
+            body?.error ??
+              "Eigen volmacht uploaden is alleen mogelijk bij status Gematched."
+          );
+        }
+        throw new Error(body?.error ?? "Uploaden van volmacht mislukt.");
+      }
+
+      await loadData();
+      setAuthUploadOpen(false);
+      setUploadFile(null);
+      setUploadNoIdCopy(false);
+      setUploadTruckPlate("");
+      setUploadDriverName("");
+      setFeedback({
+        type: "success",
+        text: `Eigen volmacht ${body?.doc_number ?? ""} geüpload.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: getErrorMessage(err) || "Uploaden van volmacht mislukt.",
+      });
+    } finally {
+      setUploadingAuth(false);
+    }
+  };
+
   const handleGenerateCmr = async () => {
     if (!shipment) return;
+    if (!digitalCmrEnabled) {
+      setFeedback({ type: "error", text: CMR_COMING_SOON_MSG });
+      return;
+    }
     setFeedback(null);
     setActionBusy(true);
     try {
@@ -697,6 +957,10 @@ export default function ShipmentDetailPage() {
 
   const handleSignCmr = async (dataUrl: string): Promise<boolean> => {
     if (!shipment) return false;
+    if (!digitalCmrEnabled) {
+      setFeedback({ type: "error", text: CMR_COMING_SOON_MSG });
+      return false;
+    }
     if (!signerName.trim()) {
       setFeedback({
         type: "error",
@@ -837,12 +1101,38 @@ export default function ShipmentDetailPage() {
     }
   };
 
-  if (loading || !shipment) {
+  if (loading) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8 space-y-4">
         <div className="h-8 w-48 animate-pulse rounded bg-[var(--bg-elevated)]" />
         <div className="h-44 animate-pulse rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
         <div className="h-72 animate-pulse rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]" />
+      </div>
+    );
+  }
+
+  if (notFound || !shipment) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-12 lg:px-8 space-y-4">
+        <Link
+          href="/shipments"
+          className="inline-flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Terug naar ritten
+        </Link>
+        <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center space-y-2">
+          <h1 className="text-[16px] font-semibold text-[var(--text-primary)]">
+            {userRole === "transporter" && !userIsVerified
+              ? "Uw account wordt gecontroleerd"
+              : "Rit niet gevonden"}
+          </h1>
+          <p className="text-[13px] text-[var(--text-secondary)]">
+            {userRole === "transporter" && !userIsVerified
+              ? "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
+              : "Deze rit bestaat niet of u heeft geen toegang tot dit ritdossier."}
+          </p>
+        </div>
       </div>
     );
   }
@@ -993,28 +1283,54 @@ export default function ShipmentDetailPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-              Ophaaladres
+              {isRedactedOpen ? "Ophaalplaats" : "Ophaaladres"}
             </div>
-            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
-              {shipment.pickup_company || shipment.pickup_city}
-            </div>
-            <div className="text-[12px] text-[var(--text-secondary)]">
-              {shipment.pickup_address}, {shipment.pickup_postal_code ?? ""}{" "}
-              {shipment.pickup_city} ({shipment.pickup_country})
-            </div>
+            {isRedactedOpen ? (
+              <>
+                <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                  {shipment.pickup_city} ({shipment.pickup_country})
+                </div>
+                <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+                  Volledige gegevens na de match
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                  {shipment.pickup_company || shipment.pickup_city}
+                </div>
+                <div className="text-[12px] text-[var(--text-secondary)]">
+                  {shipment.pickup_address}, {shipment.pickup_postal_code ?? ""}{" "}
+                  {shipment.pickup_city} ({shipment.pickup_country})
+                </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5">
             <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-              Losadres
+              {isRedactedOpen ? "Losplaats" : "Losadres"}
             </div>
-            <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
-              {shipment.dropoff_company || shipment.dropoff_city}
-            </div>
-            <div className="text-[12px] text-[var(--text-secondary)]">
-              {shipment.dropoff_address}, {shipment.dropoff_postal_code ?? ""}{" "}
-              {shipment.dropoff_city} ({shipment.dropoff_country})
-            </div>
+            {isRedactedOpen ? (
+              <>
+                <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                  {shipment.dropoff_city} ({shipment.dropoff_country})
+                </div>
+                <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
+                  Volledige gegevens na de match
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="mt-1 text-[13px] font-semibold text-[var(--text-primary)]">
+                  {shipment.dropoff_company || shipment.dropoff_city}
+                </div>
+                <div className="text-[12px] text-[var(--text-secondary)]">
+                  {shipment.dropoff_address}, {shipment.dropoff_postal_code ?? ""}{" "}
+                  {shipment.dropoff_city} ({shipment.dropoff_country})
+                </div>
+              </>
+            )}
           </div>
         </div>
 
@@ -1137,8 +1453,8 @@ export default function ShipmentDetailPage() {
         />
       )}
 
-      {/* Afhaalmachtiging (NL / DE / EN) */}
-      {shipment.status !== "cancelled" && (
+      {/* Afhaalmachtiging (NL / DE / EN) + Eigen PDF upload */}
+      {shipment.status !== "cancelled" && !isRedactedOpen && (
         <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1149,13 +1465,32 @@ export default function ShipmentDetailPage() {
                 AVG-veilig zonder ID-scans of BSN.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setAuthOpen((v) => !v)}
-              className="min-h-[40px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-            >
-              {authOpen ? "Sluiten" : "Afhaalmachtiging maken"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthOpen((v) => !v);
+                  setAuthUploadOpen(false);
+                }}
+                className="min-h-[40px] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+              >
+                {authOpen ? "Sluiten" : "Afhaalmachtiging maken"}
+              </button>
+              {shipment.status === "matched" &&
+                (isDemoMode || userId === shipment.dealer_id) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthUploadOpen((v) => !v);
+                      setAuthOpen(false);
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3.5 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    {authUploadOpen ? "Sluiten" : "Eigen volmacht uploaden (PDF)"}
+                  </button>
+                )}
+            </div>
           </div>
 
           {authOpen && (
@@ -1236,6 +1571,105 @@ export default function ShipmentDetailPage() {
               </button>
             </form>
           )}
+
+          {authUploadOpen && (
+            <form
+              onSubmit={handleUploadAuthorization}
+              className="space-y-3 border-t border-[var(--border-subtle)] pt-3.5"
+            >
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]">
+                  Eigen volmacht (alleen PDF, max. 4 MB) *
+                </label>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  required
+                  onChange={(e) =>
+                    setUploadFile(e.target.files?.[0] ?? null)
+                  }
+                  className="block w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-2 text-[12px] text-[var(--text-primary)] file:mr-3 file:rounded-[6px] file:border-0 file:bg-[var(--bg-surface)] file:px-3 file:py-1.5 file:text-[12px] file:font-medium file:text-[var(--text-primary)]"
+                />
+                {uploadFile && (
+                  <p className="mt-1 text-[11px] tabular-nums text-[var(--text-secondary)]">
+                    Gekozen: {uploadFile.name} (
+                    {(uploadFile.size / 1024).toFixed(0)} KB)
+                  </p>
+                )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                    Taal (optioneel)
+                  </label>
+                  <div className="grid grid-cols-3 gap-1">
+                    {(["nl", "de", "en"] as DocLang[]).map((lang) => (
+                      <button
+                        key={lang}
+                        type="button"
+                        onClick={() => setUploadLang(lang)}
+                        className={`h-10 rounded-[8px] border text-[12px] font-semibold uppercase ${
+                          uploadLang === lang
+                            ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
+                            : "border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {lang}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                    Kenteken oprijwagen (optioneel)
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadTruckPlate}
+                    onChange={(e) =>
+                      setUploadTruckPlate(e.target.value.toUpperCase())
+                    }
+                    placeholder="V-123-AB"
+                    className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold tabular-nums uppercase text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
+                    Naam chauffeur (optioneel)
+                  </label>
+                  <input
+                    type="text"
+                    value={uploadDriverName}
+                    onChange={(e) => setUploadDriverName(e.target.value)}
+                    placeholder="Optioneel"
+                    className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3 text-[12px] text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={uploadNoIdCopy}
+                  onChange={(e) => setUploadNoIdCopy(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded accent-[var(--accent-primary)]"
+                />
+                <span>
+                  Dit bestand bevat geen kopie van een identiteitsbewijs of BSN
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={uploadingAuth || !uploadFile || !uploadNoIdCopy}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <Upload className="h-4 w-4" />
+                {uploadingAuth ? "Uploaden..." : "Volmacht uploaden"}
+              </button>
+            </form>
+          )}
         </section>
       )}
 
@@ -1301,16 +1735,32 @@ export default function ShipmentDetailPage() {
           {/* CMR Vak 18 & 19 */}
           <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                CMR Vak 18 (Voorbehoud / schade) &amp; Vak 19
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  CMR Vak 18 (Voorbehoud / schade) &amp; Vak 19
+                </h3>
+                {!digitalCmrEnabled && (
+                  <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                    Binnenkort
+                  </span>
+                )}
+              </div>
               <div className="flex items-center gap-1">
                 {(["nl", "de", "en"] as DocLang[]).map((lang) => (
                   <button
                     key={lang}
                     type="button"
                     disabled={cmrHasAnySignature}
-                    onClick={() => setCmrLang(lang)}
+                    onClick={() => {
+                      if (!digitalCmrEnabled) {
+                        setFeedback({
+                          type: "error",
+                          text: CMR_COMING_SOON_MSG,
+                        });
+                        return;
+                      }
+                      setCmrLang(lang);
+                    }}
                     className={`h-8 rounded-[6px] border px-2.5 text-[11px] font-semibold uppercase ${
                       cmrLang === lang
                         ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
@@ -1323,6 +1773,12 @@ export default function ShipmentDetailPage() {
               </div>
             </div>
 
+            {!digitalCmrEnabled && (
+              <p className="text-[12px] text-[var(--text-secondary)]">
+                {CMR_COMING_SOON_MSG}
+              </p>
+            )}
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
@@ -1331,7 +1787,13 @@ export default function ShipmentDetailPage() {
                 <textarea
                   rows={3}
                   disabled={cmrHasAnySignature}
+                  readOnly={!digitalCmrEnabled}
                   value={box18}
+                  onClick={() => {
+                    if (!digitalCmrEnabled) {
+                      setFeedback({ type: "error", text: CMR_COMING_SOON_MSG });
+                    }
+                  }}
                   onChange={(e) => setBox18(e.target.value)}
                   placeholder="Schade-opmerkingen of 'Geen zichtbare schade'"
                   className="w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--status-warning)] focus:outline-none disabled:opacity-60"
@@ -1344,7 +1806,13 @@ export default function ShipmentDetailPage() {
                 <textarea
                   rows={3}
                   disabled={cmrHasAnySignature}
+                  readOnly={!digitalCmrEnabled}
                   value={box19}
+                  onClick={() => {
+                    if (!digitalCmrEnabled) {
+                      setFeedback({ type: "error", text: CMR_COMING_SOON_MSG });
+                    }
+                  }}
                   onChange={(e) => setBox19(e.target.value)}
                   placeholder="2 sleutels, kentekenbewijs, COC..."
                   className="w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] p-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none disabled:opacity-60"
@@ -1374,9 +1842,16 @@ export default function ShipmentDetailPage() {
           {/* Handtekening-canvas */}
           <div className="border-t border-[var(--border-subtle)] pt-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
-                Handtekening ({activePhase === "pickup" ? "Laden" : "Lossen"})
-              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Handtekening ({activePhase === "pickup" ? "Laden" : "Lossen"})
+                </h3>
+                {!digitalCmrEnabled && (
+                  <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                    Binnenkort
+                  </span>
+                )}
+              </div>
               <div className="flex flex-wrap gap-2 text-[11px]">
                 {activePhase === "pickup" ? (
                   <>
@@ -1432,7 +1907,13 @@ export default function ShipmentDetailPage() {
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveSignerRole("sender")}
+                  onClick={() => {
+                    if (!digitalCmrEnabled) {
+                      setFeedback({ type: "error", text: CMR_COMING_SOON_MSG });
+                      return;
+                    }
+                    setActiveSignerRole("sender");
+                  }}
                   className={`min-h-[48px] rounded-[8px] border text-[12px] font-medium ${
                     activeSignerRole === "sender"
                       ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
@@ -1443,7 +1924,13 @@ export default function ShipmentDetailPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setActiveSignerRole("carrier")}
+                  onClick={() => {
+                    if (!digitalCmrEnabled) {
+                      setFeedback({ type: "error", text: CMR_COMING_SOON_MSG });
+                      return;
+                    }
+                    setActiveSignerRole("carrier");
+                  }}
                   className={`min-h-[48px] rounded-[8px] border text-[12px] font-medium ${
                     activeSignerRole === "carrier"
                       ? "border-[var(--accent-primary)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
@@ -1498,7 +1985,7 @@ export default function ShipmentDetailPage() {
                         )
                       </div>
                     )}
-                    {!pickupSignaturesReady && (
+                    {digitalCmrEnabled && !pickupSignaturesReady && (
                       <div>
                         • Handtekening afzender en vervoerder op de CMR
                       </div>
@@ -1538,7 +2025,7 @@ export default function ShipmentDetailPage() {
                         )
                       </div>
                     )}
-                    {!dropoffSignatureReady && (
+                    {digitalCmrEnabled && !dropoffSignatureReady && (
                       <div>• Handtekening ontvanger (Vak 24) op de CMR</div>
                     )}
                   </div>
@@ -1559,6 +2046,7 @@ export default function ShipmentDetailPage() {
       )}
 
       {/* Documents List */}
+      {!isRedactedOpen && (
       <section className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
@@ -1578,35 +2066,52 @@ export default function ShipmentDetailPage() {
           </p>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)] rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-            {documents.map((doc) => (
+            {documents.map((doc) => {
+              const isUploaded = doc.source === "uploaded";
+              return (
               <div
                 key={doc.id}
                 className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
               >
                 <div>
-                  <div className="flex items-center gap-2 text-[13px]">
+                  <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                    {isUploaded && (
+                      <FileText className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                    )}
                     <span className="font-semibold tabular-nums text-[var(--text-primary)]">
-                      {doc.doc_number}
+                      {isUploaded
+                        ? doc.original_filename || doc.doc_number
+                        : doc.doc_number}
                     </span>
                     <span className="rounded-[5px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
-                      {doc.doc_type === "cmr" ? "CMR" : "Machtiging"} ·{" "}
-                      {doc.language}
+                      {isUploaded
+                        ? "Geüploade PDF"
+                        : `${doc.doc_type === "cmr" ? "CMR" : "Machtiging"} · ${
+                            doc.language
+                          }`}
                     </span>
                     {doc.revoked_at && (
                       <span className="rounded-[5px] bg-[var(--status-danger)]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--status-danger)]">
                         Ingetrokken
                       </span>
                     )}
-                    {doc.doc_type === "authorization" && doc.verification_token && (
-                      <Link
-                        href={`/verify/${encodeURIComponent(doc.verification_token)}`}
-                        target="_blank"
-                        className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
-                      >
-                        QR-check
-                      </Link>
-                    )}
+                    {!isUploaded &&
+                      doc.doc_type === "authorization" &&
+                      doc.verification_token && (
+                        <Link
+                          href={`/verify/${encodeURIComponent(doc.verification_token)}`}
+                          target="_blank"
+                          className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                        >
+                          QR-check
+                        </Link>
+                      )}
                   </div>
+                  {isUploaded && (
+                    <div className="mt-0.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+                      {doc.doc_number}
+                    </div>
+                  )}
                   {doc.emailed_to.length > 0 && (
                     <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
                       Gemaild naar: {doc.emailed_to.join(", ")}
@@ -1615,19 +2120,23 @@ export default function ShipmentDetailPage() {
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <Link
-                    href={`/documents?doc=${encodeURIComponent(doc.id)}`}
-                    className="inline-flex h-9 items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--text-primary)]"
-                  >
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Preview
-                  </Link>
+                  {!isUploaded && (
+                    <Link
+                      href={`/documents?doc=${encodeURIComponent(doc.id)}`}
+                      className="inline-flex h-9 items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--text-primary)]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Preview
+                    </Link>
+                  )}
                   <a
                     href={
                       isDemoMode
                         ? "#demo"
                         : `/api/documents/${doc.id}/download`
                     }
+                    target={isDemoMode ? undefined : "_blank"}
+                    rel={isDemoMode ? undefined : "noreferrer"}
                     onClick={(e) => {
                       if (isDemoMode) {
                         e.preventDefault();
@@ -1652,7 +2161,8 @@ export default function ShipmentDetailPage() {
                   </button>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -1660,6 +2170,7 @@ export default function ShipmentDetailPage() {
           {CMR_DISCLAIMER_NL}
         </p>
       </section>
+      )}
 
       {emailModalDoc && (
         <EmailDocumentModal

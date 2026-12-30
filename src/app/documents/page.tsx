@@ -21,6 +21,9 @@ import { EmailDocumentModal } from "@/components/shipments/EmailDocumentModal";
 
 type StatusFilter = "all" | "signed" | "draft";
 
+const CMR_COMING_SOON_MSG =
+  "Digitale CMR komt in een latere update. Gebruik voor deze rit een papieren CMR.";
+
 function isDocumentSigned(doc: TransportDocumentRow): boolean {
   if (doc.doc_type === "authorization") return Boolean(doc.pdf_storage_path);
   return Boolean(
@@ -65,6 +68,7 @@ function DocumentsPageContent() {
     useState<TransportDocumentRow | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [userRole, setUserRole] = useState<UserRole>("dealer");
+  const [digitalCmrEnabled, setDigitalCmrEnabled] = useState<boolean>(false);
   const [confirmRevokeId, setConfirmRevokeId] = useState<string | null>(null);
   const [revoking, setRevoking] = useState(false);
 
@@ -95,7 +99,7 @@ function DocumentsPageContent() {
           return;
         }
 
-        const [docsRes, shipsRes, profRes] = await Promise.all([
+        const [docsRes, shipsRes, profRes, cmrFlagRes] = await Promise.all([
           supabase
             .from("transport_documents")
             .select("*")
@@ -103,10 +107,12 @@ function DocumentsPageContent() {
             .limit(150),
           supabase.from("shipments").select("*").limit(150),
           supabase.from("profiles").select("role").eq("id", user.id).single(),
+          supabase.rpc("digital_cmr_enabled"),
         ]);
 
         if (!cancelled) {
           if (profRes.data?.role) setUserRole(profRes.data.role);
+          setDigitalCmrEnabled(!cmrFlagRes.error && cmrFlagRes.data === true);
           if (!docsRes.error && Array.isArray(docsRes.data)) {
             setDocuments(docsRes.data);
             setIsDemoMode(false);
@@ -215,7 +221,9 @@ function DocumentsPageContent() {
       );
       setConfirmRevokeId(null);
       setNotice(
-        `Machtiging ${doc.doc_number} is ingetrokken. De QR-verificatie toont nu direct ongeldig.`
+        doc.source === "uploaded"
+          ? `Volmacht ${doc.doc_number} is ingetrokken.`
+          : `Machtiging ${doc.doc_number} is ingetrokken. De QR-verificatie toont nu direct ongeldig.`
       );
     } catch (err) {
       setNotice(
@@ -258,14 +266,22 @@ function DocumentsPageContent() {
               {(
                 [
                   { key: "all", label: "Alle" },
-                  { key: "cmr", label: "CMR" },
+                  {
+                    key: "cmr",
+                    label: digitalCmrEnabled ? "CMR" : "CMR (Binnenkort)",
+                  },
                   { key: "authorization", label: "Machtiging" },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => setTypeFilter(tab.key)}
+                  onClick={() => {
+                    setTypeFilter(tab.key);
+                    if (tab.key === "cmr" && !digitalCmrEnabled) {
+                      setNotice(CMR_COMING_SOON_MSG);
+                    }
+                  }}
                   className={`h-8 rounded-[8px] border px-2.5 text-[11px] font-medium ${
                     typeFilter === tab.key
                       ? "border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)]"
@@ -307,7 +323,9 @@ function DocumentsPageContent() {
                 Geen documenten gevonden
               </p>
               <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-                Maak een CMR of afhaalmachtiging aan vanuit een ritdossier.
+                {typeFilter === "cmr" && !digitalCmrEnabled
+                  ? CMR_COMING_SOON_MSG
+                  : "Maak of upload een afhaalmachtiging vanuit een ritdossier."}
               </p>
             </div>
           ) : (
@@ -353,8 +371,11 @@ function DocumentsPageContent() {
 
                       <div className="mt-1 flex items-center justify-between text-[12px] text-[var(--text-secondary)]">
                         <span className="truncate">
-                          {doc.doc_type === "cmr" ? "CMR" : "Afhaalmachtiging"}{" "}
-                          ({doc.language.toUpperCase()})
+                          {doc.source === "uploaded"
+                            ? doc.original_filename || "Geüploade volmacht (PDF)"
+                            : `${
+                                doc.doc_type === "cmr" ? "CMR" : "Afhaalmachtiging"
+                              } (${doc.language.toUpperCase()})`}
                           {ship ? ` · ${ship.make} ${ship.model}` : ""}
                         </span>
                         <span className="shrink-0 tabular-nums text-[11px]">
@@ -389,28 +410,35 @@ function DocumentsPageContent() {
                   Naar ritdossier
                 </Link>
 
-                {selectedDoc.doc_type === "authorization" && (
-                  <div className="ml-2 flex items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
-                    {(["nl", "de", "en"] as DocLang[]).map((lang) => (
-                      <button
-                        key={lang}
-                        type="button"
-                        onClick={() => setPreviewLang(lang)}
-                        className={`h-7 rounded-[6px] px-2 text-[11px] font-semibold uppercase ${
-                          previewLang === lang
-                            ? "bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                            : "text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        {lang}
-                      </button>
-                    ))}
-                  </div>
+                {selectedDoc.doc_type === "authorization" &&
+                  selectedDoc.source !== "uploaded" && (
+                    <div className="ml-2 flex items-center gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                      {(["nl", "de", "en"] as DocLang[]).map((lang) => (
+                        <button
+                          key={lang}
+                          type="button"
+                          onClick={() => setPreviewLang(lang)}
+                          className={`h-7 rounded-[6px] px-2 text-[11px] font-semibold uppercase ${
+                            previewLang === lang
+                              ? "bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                              : "text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          {lang}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                {selectedDoc.source === "uploaded" && (
+                  <span className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)]">
+                    {selectedDoc.original_filename || "Eigen volmacht (PDF)"}
+                  </span>
                 )}
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {selectedDoc.doc_type === "authorization" &&
+                  selectedDoc.source !== "uploaded" &&
                   selectedDoc.verification_token && (
                     <Link
                       href={`/verify/${encodeURIComponent(
@@ -443,14 +471,16 @@ function DocumentsPageContent() {
                     </button>
                   )}
 
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  Print A4
-                </button>
+                {selectedDoc.source !== "uploaded" && (
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Print A4
+                  </button>
+                )}
 
                 <a
                   href={
@@ -486,8 +516,10 @@ function DocumentsPageContent() {
             {confirmRevokeId === selectedDoc.id && (
               <div className="mx-4 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-[var(--status-danger)]/50 bg-[var(--status-danger)]/10 px-3.5 py-2.5 text-[12px]">
                 <span className="text-[var(--status-danger)] font-medium">
-                  Weet u zeker dat u {selectedDoc.doc_number} wilt intrekken? De
-                  QR-code wordt direct ongeldig.
+                  Weet u zeker dat u {selectedDoc.doc_number} wilt intrekken?
+                  {selectedDoc.source === "uploaded"
+                    ? " De volmacht wordt gemarkeerd als ingetrokken."
+                    : " De QR-code wordt direct ongeldig."}
                 </span>
                 <div className="flex items-center gap-2">
                   <button
@@ -515,13 +547,53 @@ function DocumentsPageContent() {
               </div>
             )}
 
-            {/* Scrollable A4 Paper Stage */}
+            {/* Scrollable A4 Paper Stage (or Uploaded PDF Viewer) */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-              <DocumentA4Preview
-                document={selectedDoc}
-                shipment={shipmentsById[selectedDoc.shipment_id] ?? null}
-                previewLang={previewLang}
-              />
+              {selectedDoc.source === "uploaded" ? (
+                <div className="mx-auto flex h-full min-h-[540px] max-w-[820px] flex-col gap-3">
+                  {selectedDoc.revoked_at && (
+                    <div className="rounded-[8px] border border-[var(--status-danger)]/50 bg-[var(--status-danger)]/10 px-4 py-2.5 text-center text-[12px] font-semibold uppercase tracking-wider text-[var(--status-danger)]">
+                      Ingetrokken — {formatUtcShort(selectedDoc.revoked_at)}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-[12px]">
+                    <div>
+                      <div className="font-semibold text-[var(--text-primary)]">
+                        {selectedDoc.original_filename || "Eigen volmacht (PDF)"}
+                      </div>
+                      <div className="text-[var(--text-secondary)]">
+                        Geüploade afhaalmachtiging · {selectedDoc.doc_number}
+                      </div>
+                    </div>
+                    <a
+                      href={
+                        isDemoMode
+                          ? "#demo-pdf"
+                          : `/api/documents/${selectedDoc.id}/download`
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-[8px] bg-[var(--accent-primary)] px-3.5 text-[12px] font-semibold text-white hover:bg-[var(--accent-hover)]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      PDF openen
+                    </a>
+                  </div>
+                  {!isDemoMode && (
+                    <iframe
+                      title={selectedDoc.original_filename || selectedDoc.doc_number}
+                      src={`/api/documents/${selectedDoc.id}/download`}
+                      className="h-[680px] w-full flex-1 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--pdf-paper)]"
+                    />
+                  )}
+                </div>
+              ) : (
+                <DocumentA4Preview
+                  document={selectedDoc}
+                  shipment={shipmentsById[selectedDoc.shipment_id] ?? null}
+                  previewLang={previewLang}
+                />
+              )}
             </div>
           </>
         ) : (

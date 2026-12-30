@@ -16,6 +16,7 @@ import {
 } from "@/components/lib/supabase-browser";
 import {
   TRAILER_TYPE_LABELS,
+  type OpenShipment,
   type RouteShipment,
   type TrailerType,
 } from "@/components/lib/types";
@@ -68,7 +69,8 @@ export default function DriverPage() {
   const [routeShipments, setRouteShipments] = useState<RouteShipment[]>(
     DEMO_ROUTE_SHIPMENTS
   );
-  const [shipmentsAreDemo, setShipmentsAreDemo] = useState(true);
+  const [shipmentsAreDemo, setShipmentsAreDemo] = useState(!supabaseReady);
+  const [userIsVerified, setUserIsVerified] = useState<boolean>(true);
   const [loadingShipments, setLoadingShipments] = useState(false);
   const [acceptedIds, setAcceptedIds] = useState<string[]>([]);
 
@@ -90,15 +92,27 @@ export default function DriverPage() {
       }
 
       if (!cancelled) setIsDemoMode(false);
-      const { data } = await supabase
-        .from("driver_availability")
-        .select("*")
-        .eq("driver_id", user.id)
-        .eq("is_demo", false)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
+      const [availRes, profRes] = await Promise.all([
+        supabase
+          .from("driver_availability")
+          .select("*")
+          .eq("driver_id", user.id)
+          .eq("is_demo", false)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("is_verified")
+          .eq("id", user.id)
+          .single(),
+      ]);
 
+      if (!cancelled && profRes.data) {
+        setUserIsVerified(Boolean(profRes.data.is_verified));
+      }
+
+      const data = availRes.data;
       if (!cancelled && data) {
         setAvailabilityId(data.id);
         setIsActive(Boolean(data.is_active));
@@ -147,19 +161,15 @@ export default function DriverPage() {
         setRouteShipments(data as RouteShipment[]);
         setShipmentsAreDemo(false);
       } else {
-        // Fallback to all real open shipments so drivers can still browse open loads outside the 35km corridor
-        const { data: openData, error: openErr } = await supabase
-          .from("shipments")
-          .select(
-            "id, reference_code, make, model, weight_kg, is_running, requires_winch, pickup_city, pickup_country, dropoff_city, dropoff_country, pricing_mode, target_price_eur"
-          )
-          .eq("status", "open")
-          .order("created_at", { ascending: false })
-          .limit(30);
+        // Gebruik de RPC get_open_shipments (veilig vóór match & klaar voor 0009)
+        const { data: openData, error: openErr } = await supabase.rpc(
+          "get_open_shipments",
+          { p_limit: 50 }
+        );
 
         if (!openErr && Array.isArray(openData)) {
           setRouteShipments(
-            openData.map((s) => ({
+            (openData as OpenShipment[]).map((s) => ({
               id: s.id,
               reference_code: s.reference_code,
               make: s.make,
@@ -185,8 +195,8 @@ export default function DriverPage() {
         }
       }
     } catch {
-      setRouteShipments(DEMO_ROUTE_SHIPMENTS);
-      setShipmentsAreDemo(true);
+      setRouteShipments([]);
+      setShipmentsAreDemo(false);
     } finally {
       setLoadingShipments(false);
     }
@@ -713,10 +723,14 @@ export default function DriverPage() {
           ) : routeShipments.length === 0 ? (
             <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8 text-center">
               <p className="text-[14px] font-medium text-[var(--text-primary)]">
-                Geen open ritten op deze route
+                {!isDemoMode && !userIsVerified
+                  ? "Uw account wordt gecontroleerd"
+                  : "Geen open ritten op deze route"}
               </p>
               <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-                Pas uw vertrekpunt of bestemming aan of bekijk alle ritten.
+                {!isDemoMode && !userIsVerified
+                  ? "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
+                  : "Pas uw vertrekpunt of bestemming aan of bekijk alle ritten."}
               </p>
             </div>
           ) : (

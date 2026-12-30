@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 4 compleet & live E2E getest op `main`** (Autobedrijf + Transporteur volledige keten geslaagd) → **Fase 5 Pilot-klaar**
-- **Laatste update door:** Claude Code (Backend Lead — Fase 6: beveiliging vóór livegang, migraties 0008 en 0009 nog **niet** live gedraaid)
-- **Actieve branches:** `main` (Fase 1–4 + E2E fixes + PWA/CSV/demo-toggle)
+- **Fase:** **Fase 6 (Livegang) in uitvoering op `main`** — Taken 0, 0a, 0b, 1 en 7 afgerond door Antigravity (klaar voor migraties 0008 + 0009!)
+- **Laatste update door:** Antigravity (Frontend Lead — Fase 6 taken 0, 0a, 0b, 1 en 7)
+- **Actieve branches:** `main`
 
 ---
 
@@ -134,26 +134,18 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
   - Rij in `transport_documents` met `doc_type = "authorization"`, `source = "uploaded"`, `original_filename`. Alleen de dealer en de gekoppelde transporteur kunnen erbij. Download, e-mail en intrekken werken via de bestaande routes. Geen QR-verificatie.
 
 #### Taken Antigravity (in deze volgorde)
-0. **Kaartlaag "Autobedrijven tonen" (lokaal demoscenario) niet live zetten.** Een ingelogd autobedrijf mag geen andere autobedrijven, hun locaties of aantallen auto's zien, ook niet als demo, cluster, teller of heatmap. Verwijder de laag, of toon hem alleen als `isSupabaseConfigured()` `false` is. Stuur zulke gegevens ook niet naar de browser om ze daar te verbergen. Bestaat er een tabel, view of RPC voor deze laag, meld dat dan hier; niet zelf in Supabase aanmaken.
-0a. **Digitale CMR = "Binnenkort" (blokkeert livegang: zonder dit kan een rit niet verder dan `matched`).** Haal `rpc("digital_cmr_enabled")` op; bij `false` of een fout:
-   - Alle CMR-ingangen op `/shipments/[id]` (aanmaken, vak 18/19, handtekeningen) en `/documents` blijven zichtbaar. Een klik toont: "Digitale CMR komt in een latere update. Gebruik voor deze rit een papieren CMR." Geen API-aanroep.
-   - `canConfirmLoaded` en `canConfirmDelivered` alleen op status + 6 foto's, zonder `pickupSignaturesReady` / `dropoffSignatureReady`.
-   - Pas teksten aan die de digitale CMR nu al beloven: `/login`, `layout.tsx`, `manifest.ts`, `/profile`.
-   - Code niet verwijderen: bij `true` werkt alles als voorheen.
-0b. **Volmacht uploaden** op `/shipments/[id]` voor de dealer bij `matched`, naast "Afhaalmachtiging maken": PDF-keuze, verplicht vinkje "Dit bestand bevat geen kopie van een identiteitsbewijs of BSN" → `no_id_copy=true`. De transporteur ziet het bestand met een downloadknop. Bij `source === "uploaded"`: `original_filename` tonen, geen A4-preview en geen QR-link, maar de PDF zelf via `/api/documents/[id]/download`.
-1. **Open ritten via de RPC (blokkeert 0009).** `supabase.rpc("get_open_shipments")` op alle plekken waar een transporteur een nog niet gekoppelde rit ziet:
-   - `/driver`: de fallback-select op `shipments` met `status = 'open'` vervangen.
-   - `/shipments`: voor transporteurs eigen ritten (select op `shipments`) samenvoegen met de RPC, ontdubbeld op `id`.
-   - `/shipments/[id]`: geeft de select niets terug, dan `rpc("get_open_shipments", { p_shipment_id: id })`. Toon alleen plaats/land, met de tekst "Volledige gegevens na de match". Accepteren en bieden blijven gelijk. Laad na `accept_fixed_shipment` de rit opnieuw.
-   - Niet-geverifieerde transporteurs krijgen een lege lijst: toon "Uw account wordt gecontroleerd. Daarna ziet u open ritten."
-2. **Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen alleen nog als `isSupabaseConfigured()` `false` is:
+- [x] **0. Kaartlaag "Autobedrijven tonen" (lokaal demoscenario) verwijderd.** Volledig verwijderd uit `src/app/map/page.tsx`, `EuropeMapCanvas.tsx`, `demo-data.ts` en `demo-scenario.ts` (was uitsluitend een lokaal bestand; er bestaat geen Supabase-tabel, view of RPC voor).
+- [x] **0a. Digitale CMR = "Binnenkort".** `rpc("digital_cmr_enabled")` opgehaald op `/shipments/[id]` en `/documents`: bij `false` of fout tonen alle CMR-ingangen `"Binnenkort"` en bij klik `"Digitale CMR komt in een latere update. Gebruik voor deze rit een papieren CMR."` zonder API-aanroep; `canConfirmLoaded` / `canConfirmDelivered` vereisen alleen status + 6 foto's; teksten aangepast in `/login`, `layout.tsx`, `manifest.ts` en `/profile`. Bestaande CMR-code en bestaande CMR's blijven intact bij `true`.
+- [x] **0b. Volmacht uploaden (PDF)** op `/shipments/[id]` voor de dealer bij `matched` naast *"Afhaalmachtiging maken"* (`POST /api/documents/authorization/upload`, alleen PDF ≤ 4 MB, verplicht vinkje *"Dit bestand bevat geen kopie van een identiteitsbewijs of BSN"* → `no_id_copy=true`). Bij `source === "uploaded"` tonen `/shipments/[id]` en `/documents` de `original_filename` zonder A4-preview en zonder QR-link, met directe PDF-weergave/download via `/api/documents/[id]/download` voor dealer én transporteur.
+- [x] **1. Open ritten via `rpc("get_open_shipments")` (0009 gedeblokkeerd!).** Aangesloten op `/driver` (fallback), `/shipments` (eigen ritten + RPC ontdubbeld op `id`) en `/shipments/[id]` (fallback op `p_shipment_id` met plaats/land + *"Volledige gegevens na de match"*, herlaadt volledig na `accept_fixed_shipment`). Niet-geverifieerde transporteurs zien *"Uw account wordt gecontroleerd. Daarna ziet u open ritten."*
+- [ ] **2. Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen alleen nog als `isSupabaseConfigured()` `false` is:
    - `/map`: 0 chauffeurs → lege staat "Geen chauffeurs in dit gebied"; ook de beginwaarde `useState(DEMO_DRIVERS)`.
    - `/shipments`, `/shipments/[id]`, `/documents`, `/driver`, `/profile`: bij een fout een foutmelding, onbekende rit → "Rit niet gevonden".
    - `/shipments/new`: zonder sessie naar `/login`, niet stil een demorit opslaan.
-3. **`/admin`** en **4. notificaties aansluiten**: zie Fase 5, taken 1 en 2.
-5. **Foto vervangen** (tot de status verandert, of tot de CMR getekend is) in `SixPhotoChecklist`: knop "Opnieuw maken" bij een gevuld verplicht slot. Eerst uploaden naar een nieuw pad (`photoPath(...)`), dan `replace_shipment_photo`. Verbergen zodra voor die fase iemand de CMR heeft getekend. Fouttekst "locked" → "Foto staat vast: de CMR is al ondertekend."
-6. **Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
-7. **Lokale kaartwijzigingen** committen, zonder het demoscenario.
+- [ ] **3. `/admin`** en **4. notificaties aansluiten**: zie Fase 5, taken 1 en 2.
+- [ ] **5. Foto vervangen** (tot de status verandert, of tot de CMR getekend is) in `SixPhotoChecklist`: knop "Opnieuw maken" bij een gevuld verplicht slot. Eerst uploaden naar een nieuw pad (`photoPath(...)`), dan `replace_shipment_photo`. Verbergen zodra voor die fase iemand de CMR heeft getekend. Fouttekst "locked" → "Foto staat vast: de CMR is al ondertekend."
+- [ ] **6. Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
+- [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
