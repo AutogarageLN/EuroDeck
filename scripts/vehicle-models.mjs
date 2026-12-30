@@ -1,0 +1,138 @@
+/**
+ * Modellen per merk. Schrijfwijze: "Weergavenaam" of "Weergavenaam=ALIAS/ALIAS".
+ * Namen worden vergeleken zonder spaties, streepjes en accenten; de langste treffer wint
+ * (dus "Golf Plus" vóór "Golf"). Een model zonder voertuigen in de bron valt vanzelf weg.
+ */
+const list = (s) =>
+  s.split("|").map((x) => {
+    const [name, aliases] = x.trim().split("=");
+    return { name: name.trim(), aliases: (aliases ? aliases.split("/") : [name]).map((a) => a.trim()) };
+  });
+
+export const MODELS = {
+  Abarth: list("500|595|695|600e|124 Spider"),
+  Aiways: list("U5|U6"),
+  "Alfa Romeo": list("145|146|147|155|156|159|164|166|4C|8C|Brera|Giulia|Giulietta|GT|GTV|Junior|MiTo|Spider|Stelvio|Tonale"),
+  Alpina: list("B3|B4|B5|B6|B7|B8|B10|B12|D3|D4|D5|D10|XB7|XD3|XD4|Roadster"),
+  Alpine: list("A110|A290|A310|A390|A610"),
+  "Aston Martin": list("Cygnet|DB7|DB9|DB11|DB12|DBS|DBX=DBX/DBX707|One-77|Rapide|Valhalla|Vanquish=VANQUISH/V12 VANQUISH|Vantage=VANTAGE/V8 VANTAGE/V12 VANTAGE|Virage"),
+  Audi: list("80|90|100|A1=A1/S1|A2|A3=A3/S3/RS3|A4=A4/S4/RS4|A4 Cabriolet=A4 CABRIOLET/8H/8G/S4 CABRIOLET|A4 Allroad=A4 ALLROAD|A5=A5/S5/RS5|A6=A6/S6/RS6|A6 Allroad=A6 ALLROAD/ALLROAD|A6 e-tron=A6 E-TRON/A6 SPORTBACK E-TRON/A6 AVANT E-TRON/A6 AV E-TRON/S6 E-TRON/S6 AVANT E-TRON/S6 SPORTBACK E-TRON|A7=A7/S7/RS7|A8=A8/S8|e-tron=E-TRON|e-tron GT=E-TRON GT/RS E-TRON GT/S E-TRON GT|Q2=Q2/SQ2|Q3=Q3/RSQ3/RS Q3/SQ3|Q4 e-tron=Q4|Q5=Q5/SQ5|Q6 e-tron=Q6/SQ6|Q7=Q7/SQ7|Q8=Q8/SQ8/RSQ8/RS Q8|Q8 e-tron=Q8 50 E-TRON/Q8 55 E-TRON/Q8 SPORTBACK 50 E-TRON/Q8 SPORTBACK 55 E-TRON/SQ8 E-TRON/SQ8 SPORTBACK E-TRON|R8|TT=TT/TTS/TTRS/TT RS"),
+  Bentley: list("Arnage|Azure|Bentayga|Brooklands|Continental Flying Spur=CONTINENTAL FLYING SPUR/CONT FLYING SPUR|Continental GT=CONTINENTAL GT/CONTINENTAL SUPERSPORTS/CONTINENTAL|Continental GTC=CONTINENTAL GTC/CONTINENTAL GT CONVERTIBLE/CONTINENTAL GT V8 CONVERTIBLE/CONTINENTAL GT V8 S CONVERTIBLE/CONTINENTAL GT SPEED CONVERTIBLE|Flying Spur|Mulsanne"),
+  BYD: list("Atto 2|Atto 3|Dolphin|Dolphin Surf|e6|ETP3|Han|Seal|Seal 5|Seal 6|Seal U|Sealion 5|Sealion 7|Tang"),
+  Cadillac: list("ATS|BLS|CT5|CT6|CTS|DeVille=DE VILLE/DEVILLE|DTS|Eldorado|Escalade|Lyriq|Optiq|Seville|SRX|STS|Vistiq|XLR|XT4|XT5|XT6|XTS"),
+  Chery: list("Tiggo 2|Tiggo 4|Tiggo 7|Tiggo 8|Tiggo 9"),
+  Chevrolet: list("Astro|Avalanche|Aveo|Blazer|Bolt|Camaro|Captiva|Colorado|Corvette|Cruze|Epica|Equinox|Evanda|Express|HHR|Impala|Kalos|Lacetti|Malibu|Matiz|Nubira|Orlando|Rezzo|Silverado|Spark|SSR|Suburban|Tacuma|Tahoe|Trailblazer|Trans Sport|Traverse|Trax|Volt"),
+  Chrysler: list("200|300C=300C/300|300M|Aspen|Crossfire|Grand Voyager|Neon|Pacifica|Prowler|PT Cruiser|Sebring|Stratus|Town & Country=TOWN & COUNTRY/TOWN COUNTRY/TOWN AND COUNTRY/TOWN EN COUNTRY|Vision|Voyager"),
+  Citroën: list("Ami|Berlingo|C-Crosser|C-Elysée|C-Zero|C1|C2|C3|ë-C3=E-C3|C3 Aircross|ë-C3 Aircross=E-C3 AIRCROSS|C3 Picasso|C3 Pluriel|C4|ë-C4=E-C4|ë-C4 X=E-C4 X|C4 X|C4 Aircross|C4 Cactus|C4 Picasso|Grand C4 Picasso|C4 SpaceTourer|Grand C4 SpaceTourer|C5|C5 Aircross|C5 X|C6|C8|DS3|DS4|DS5|ë-Berlingo=E-BERLINGO|ë-Jumpy=E-JUMPY|ë-Jumper=E-JUMPER|ë-SpaceTourer=E-SPACETOURER|Evasion|Jumper|Jumpy|Nemo|Saxo|SpaceTourer=SPACETOURER/JUMPY SPACETOURER|Xantia|XM|Xsara|Xsara Picasso"),
+  Cupra: list("Ateca|Born|Formentor|Leon|Leon Sportstourer=LEON SPORTSTOURER/LEON SP|Raval|Tavascan|Terramar"),
+  Dacia: list("Bigster|Dokker|Duster|Jogger|Lodgy|Logan|Logan MCV|Sandero|Spring|Striker"),
+  Daewoo: list("Evanda|Kalos|Lacetti|Lanos|Leganza|Matiz|Nexia|Nubira|Rezzo|Tacuma"),
+  Daihatsu: list("Charade|Copen|Cuore|Feroza|Gran Move|Materia|Move|Sirion|Terios|Trevis|YRV"),
+  Dodge: [{ name: "Ram 1500", aliases: [], pattern: /^(DODGE )?RAM$/ }, ...list("Avenger|Caliber|Challenger|Charger|Dakota|Durango|Grand Caravan|Hornet|Journey|Magnum|Nitro|Ram 1500=RAM 1500/RAM1500/1500|Ram 2500=RAM 2500/RAM2500|Ram 3500=RAM 3500|Viper")],
+  DFSK: list("EC31|EC35=EC35/C35|E5|K01|Seres 3|Glory 580=GLORY 580/580"),
+  Dongfeng: list("Box|Forthing 4|Voyah Free=FREE|Voyah Dream=DREAM|Voyah Courage=COURAGE"),
+  DS: list("DS 3=DS3/3|DS 3 Crossback=DS3 CROSSBACK/3 CROSSBACK|DS 4=DS4/4/N4|DS 5=DS5/5|DS 7=DS7/7/N7|DS 8=N8/DS8/8|DS 9=DS9/9"),
+  Ferrari: list("12Cilindri|296=296|348|355=355/F355/F 355|360|430=430/F430/F 430|456|458|488|550|575|599|612|812|849 Testarossa|Amalfi|California=CALIFORNIA/CALIFORNIAT|Enzo|F12=F12/F 12|F8|FF|GTC4Lusso=GTC4LUSSO/GTC4LUSSOT|LaFerrari|Portofino|Purosangue|Roma|SF90"),
+  Fiat: list("124 Spider|500|500 Abarth=500 ABARTH/ABARTH 500|500e|500L|500X|600|600e|Barchetta|Brava|Bravo|Cinquecento|Coupé|Croma|Doblò=DOBLO|E-Doblò=E-DOBLO|E-Ducato|Ducato|E-Scudo|E-Ulysse|Fiorino|Freemont|Fullback|Grande Panda|Grande Punto|Punto Evo|Idea|Linea|Marea|Multipla|Palio|Panda|Punto|Qubo=QUBO/FIORINO QUBO|Scudo|Sedici|Seicento|Stilo|Strada|Talento|Tempra|Tipo|Topolino|Ulysse"),
+  Fisker: list("Karma|Ocean"),
+  Ford: list("B-Max|Bronco|C-Max|Capri|Cougar|EcoSport|Edge|Escort|Explorer|F-150=F150/F 150|Fiesta|Focus|Focus C-Max|Fusion|Galaxy|Grand C-Max|Grand Tourneo Connect|Ka|Ka+|Kuga|Maverick|Mondeo|Mustang|Mustang Mach-E|Puma|Ranger|S-Max|Streetka=STREET KA/STREETKA|Tourneo Connect|Tourneo Courier|Tourneo Custom|E-Tourneo Custom|Transit|E-Transit|Transit Connect|Transit Courier|E-Transit Courier|Transit Custom|E-Transit Custom"),
+  Geely: list("E2|E5|EX5|Starray"),
+  Genesis: list("G70|G80|G90|GV60|GV70|GV80"),
+  GMC: list("Savana|Sierra|Yukon|Hummer EV|Vandura|Envoy|Acadia"),
+  Honda: list("Accord|City|Civic|CR-V|CR-Z|e=E|e:Ny1=ENY1/E NY1|FR-V|HR-V|Insight|Integra|Jazz|Legend|Logo|NSX|Prelude|S2000|Shuttle|Stream|ZR-V"),
+  Hummer: list("H1|H2|H3"),
+  Hyundai: list("Accent|Atos=ATOS/ATOS PRIME/ATOZ PRIME|Bayon|Coupe|Elantra|Galloper|Genesis|Getz|Grandeur|H-1=H1/H 1|H350|i10|i20|i30|i30 CW=I30CW|i40|Inster|Ioniq|Ioniq 3|Ioniq 5|Ioniq 6|Ioniq 9|ix20|ix35|ix55|Kona|Lantra|Matrix|Nexo|Santa Fe|Sonata|Staria|Terracan|Trajet|Tucson=TUCSON/TUSCON|Veloster"),
+  Ineos: list("Grenadier"),
+  Infiniti: list("EX=EX/EX25/EX30D/EX35/EX37|FX=FX/FX30D/FX35/FX37/FX45/FX50|G=G35/G37/G37S/G35X|M=M/M30D/M35/M37/M45|Q30|Q50|Q60|Q70|QX30|QX50|QX56|QX60|QX70"),
+  Isuzu: list("D-Max=D-MAX/DMAX|Rodeo|Trooper"),
+  Iveco: [{ name: "Daily", aliases: ["DAILY", "ESUPERJOLLY", "EJOLLY"], pattern: /^(IVECO )?(29|3[0-9]|4[0-5]|50|60|65|70)[SCL]/ }, { name: "Massif", aliases: ["MASSIF"] }],
+  Jaecoo: list("5|7|8"),
+  Jaguar: list("E-Pace|F-Pace|F-Type|I-Pace|S-Type|X-Type|XE|XF|XF Sportbrake|XJ=XJ/XJ6/XJ8/XJR/SOVEREIGN|XK=XK/XK8/XKR/XKRS"),
+  Jeep: list("Avenger|Cherokee|Commander|Compass|Gladiator|Grand Cherokee|Patriot|Recon|Renegade|Wagoneer S|Wrangler|Wrangler Unlimited"),
+  Kia: list("Carens|Carnival|Cee'd=CEED/CEE D|Cee'd Sportswagon=CEED SPORTSWAGON/CEE D SPORTY WAGON/CEED SW|Cerato|Clarus|EV2|EV3|EV4|EV5|EV6|EV9|Joice|K4|Magentis|Niro|Opirus|Optima|Picanto|PV5|Pride|ProCeed=PROCEED/PRO CEED/PRO CEE D|Retona|Rio|Sephia|Seltos|Shuma|Sorento|Soul|Sportage|Stinger|Stonic|Venga|XCeed"),
+  Lada: list("4x4 / Niva=4X4/NIVA/2121/21214|Granta=GRANTA/2190/2192/2194|Kalina=KALINA/1117/1118/1119|Largus|Priora=PRIORA/2170/2171/2172|Samara|Vesta"),
+  Lamborghini: list("Aventador|Diablo|Gallardo|Huracán|Murciélago|Revuelto|Temerario|Urus"),
+  Lancia: list("Dedra|Delta|Flavia|Kappa=K|Lybra|Musa|Phedra|Thema|Thesis|Voyager|Ypsilon=YPSILON/Y|Zeta"),
+  "Land Rover": list("Defender|Discovery|Discovery Sport|Freelander|Range Rover|Range Rover Evoque|Range Rover Sport|Range Rover Velar"),
+  Leapmotor: list("B03X|B05|B10|C10|T03"),
+  Lexus: list("CT=CT/CT200H|ES=ES/ES300H/ES350E/ES500E|GS=GS/GS250/GS300/GS300H/GS350/GS430/GS450H/GS460|IS=IS/IS200/IS200D/IS200T/IS220D/IS250/IS250C/IS300/IS300H|LBX|LC=LC/LC500/LC500H|LFA|LM=LM/LM350H|LS=LS/LS400/LS430/LS460/LS500/LS500H/LS600H/LS600HL|NX=NX/NX200T/NX300/NX300H/NX350H/NX450H+/NX450H|RC=RC/RC200T/RC300H|RX=RX/RX200T/RX300/RX350/RX350H/RX400H/RX450H/RX450H+/RX500H|RX L=RX450HL/RX350L|LX=LX/LX470/LX570/LX500D/LX600|GX=GX/GX460/GX470|RZ=RZ/RZ300E/RZ350E/RZ450E/RZ500E/RZ550E|SC=SC430|UX=UX/UX200/UX250H/UX300E/UX300H"),
+  Lotus: list("Eletre|Elise|Emeya|Emira|Esprit|Europa|Evija|Evora|Exige"),
+  Lucid: list("Air|Gravity"),
+  "Lynk & Co": list("01|02|08|09"),
+  MAN: list("TGE"),
+  Maserati: list("3200 GT|Coupé=COUPE|Ghibli|GranCabrio=GRANCABRIO/GRAN CABRIO|GranSport|GranTurismo|Grecale|Levante|MC20|Quattroporte|Spyder"),
+  Maxus: list("Deliver 7|Deliver 9|eDeliver 3|eDeliver 5|eDeliver 7|eDeliver 9|eTerron 9|EV80|Mifa 7|Mifa 9|Euniq 5|Euniq 6|T60|T90|V80"),
+  Mazda: list("2=2/MAZDA2|2 Hybrid=2 HYBRID|3=3/MAZDA3|5=5/MAZDA5|6=6/MAZDA6|6e|121|323=323/323F|626|BT-50|CX-3|CX-30|CX-5|CX-6e|CX-60|CX-7|CX-80|CX-9|Demio|MPV|MX-3|MX-30|MX-5|Premacy|RX-7|RX-8|Tribute|Xedos 6|Xedos 9"),
+  McLaren: list("12C=MP4-12C/12C|540C|570S|570GT|600LT|620R|650S|675LT|720S|750S|765LT|Artura|GT|GTS|P1|Senna|W1"),
+  "Mercedes-Benz": [
+    ...list("AMG GT|Citan|eCitan|CLE|eSprinter|eVito|Marco Polo|Sprinter|T-Klasse=T-KLASSE|EQT|V-Klasse=V-KLASSE|Vaneo|VLE|Viano|Vito|X-Klasse=X-KLASSE|SLR|SLS"),
+    ...["EQA", "EQB", "EQC", "EQE", "EQS", "EQV", "GLA", "GLB", "GLC", "GLE", "GLK", "GLS", "GL", "ML", "CLA", "CLK", "CLS", "CLC", "CLE", "CL", "SLK", "SLC", "SL"].map((n) => ({ name: n, aliases: [], pattern: new RegExp(`^(MERCEDES-?BENZ |MERCEDES |AMG |MERCEDES-AMG )*${n}(?![A-Z])`) })),
+    { name: "AMG GT", aliases: [], pattern: /^(MERCEDES-)?AMG GT/ },
+    ...["A", "B", "C", "E", "G", "R", "S", "V", "X", "T"].map((n) => ({ name: `${n}-Klasse`, aliases: [], pattern: new RegExp(`^(MERCEDES-?BENZ |MERCEDES |AMG |MERCEDES-AMG |MAYBACH )*${n}[ -]?(\\d{2,3}(?!\\d)|KLASSE)`) })),
+  ],
+  MG: list("Cyberster|EHS=EHS|HS|IM5|IM6|Marvel R|MG3=MG3/3|MG4=MG4/4|MG4 Urban=MG4 EV URBAN|MG5=MG5/5|MGF=MGF/F|RX6|S5|S6|S9|TF|ZR|ZS|ZS EV|ZT"),
+  MINI: [
+    { name: "Aceman", aliases: ["ACEMAN"] },
+    { name: "Clubman", aliases: [], pattern: /CLUBMAN/ },
+    { name: "Countryman", aliases: [], pattern: /COUNTRYMAN/ },
+    { name: "Paceman", aliases: [], pattern: /PACEMAN/ },
+    { name: "Coupé / Roadster", aliases: [], pattern: /ROADSTER|COUPE/ },
+    { name: "Clubvan", aliases: [], pattern: /CLUBVAN/ },
+    { name: "Cabrio", aliases: [], pattern: /CABRIO|CONVERTIBLE/ },
+    { name: "Hatch", aliases: [], pattern: /^(MINI )?(COOPER|ONE|JOHN COOPER WORKS|JCW|FIRST)|^MINI$/ },
+  ],
+  Mitsubishi: list("3000GT|ASX|Carisma|Colt|Eclipse|Eclipse Cross|Galant|Grandis|i-MiEV=I-MIEV/IMIEV|L200|L300|L400|Lancer|Outlander|Pajero|Pajero Pinin|Pajero Sport|Space Gear|Space Runner|Space Star|Space Wagon"),
+  Morgan: list("4/4|Aero 8|Plus 4=PLUS 4/PLUS FOUR|Plus 6=PLUS 6/PLUS SIX|Plus 8|Roadster|Supersport"),
+  NIO: list("EL6|EL7|EL8|ET5|ET5 Touring|ET7|Firefly"),
+  Nissan: list("100 NX|200 SX|350Z|370Z|Almera|Almera Tino|Ariya|Cabstar|Cube|GT-R|Interstar|Juke|King Cab|Kubistar|Leaf|Maxima|Micra|Murano|Navara=NAVARA/NP300 NAVARA/NP300|Note|NV200|e-NV200|NV250|NV300|NV400|Pathfinder|Patrol|Pixo|Primastar|Primera|Pulsar|Qashqai|Qashqai+2|Serena|Sunny|Terrano|Tiida|Townstar|X-Trail"),
+  Omoda: list("5|7|9"),
+  Opel: list("Adam|Agila|Ampera|Ampera-e|Antara|Astra=ASTRA/ASTRA+|Astra GTC|Astra Sports Tourer=ASTRA SPORTS TOURER/ASTRA SPORTS TOURER+/ASTRA STATION WAGON/ASTRA-G-CARAVAN/ASTRA CARAVAN/ASTRA-H-CARAVAN|Astra TwinTop=ASTRA TWIN TOP|Calibra|Cascada|Combo|Corsa|Corsa-e=CORSA-E/CORSA ELECTRIC|Crossland=CROSSLAND/CROSSLAND X|Frontera|Grandland=GRANDLAND/GRANDLAND X|GT|Insignia|Insignia Sports Tourer|Karl|Meriva=MERIVA/MERIVA-A/MERIVA-B|Mokka=MOKKA/MOKKA X|Mokka-e=MOKKA-E|Monterey|Movano|Omega|Rocks-e|Signum|Sintra|Speedster|Tigra|Vectra|Vectra Station Wagon=VECTRA STATION WAGON/VECTRA CARAVAN|Vivaro|Zafira=ZAFIRA/ZAFIRA-A/ZAFIRA-B|Zafira Tourer|Zafira Life"),
+  Peugeot: list("106|107|108|205|206|206+|207|208|e-208=E-208|2008|e-2008=E-2008|3008|e-3008=E-3008|4007|4008|5008|e-5008=E-5008|301|306|307|308|e-308=E-308|405|406|407|408|e-408=E-408|508|605|607|806|807|1007|Bipper|Boxer|e-Boxer=E-BOXER|Expert|e-Expert=E-EXPERT|iOn=ION|Partner|e-Partner=E-PARTNER|RCZ|Rifter|e-Rifter=E-RIFTER|Traveller|e-Traveller=E-TRAVELLER"),
+  Piaggio: list("Porter"),
+  Polestar: list("Polestar 1=1|Polestar 2=2|Polestar 3=3|Polestar 4=4|Polestar 5=5"),
+  Porsche: list("718 Boxster|718 Cayman|911=911/996/997/991/992/993|918|924|928|944|968|Boxster=BOXSTER/986 BOXSTER/987 BOXSTER/986/987|Carrera GT|Cayenne|Cayenne Coupé=CAYENNE COUPE|Cayman|Macan|Panamera|Taycan"),
+  RAM: list("1500=1500/RAM 1500/RAM1500|2500=2500/RAM 2500|3500=3500/RAM 3500|Dakota|ProMaster"),
+  Renault: list("4 E-Tech=4 E-TECH|5 E-Tech=5 E-TECH|19|Arkana|Austral|Avantime|Captur|Clio|Espace|Grand Espace|Express|Fluence|Grand Modus|Kadjar|Kangoo|Koleos|Laguna|Latitude|Mascott|Master|Mégane|Mégane E-Tech Electric=MEGANE E-TECH ELECTRIC|Modus|Rafale|Safrane|Scénic=SCENIC/MEGANE SCENIC|Scénic E-Tech Electric=SCENIC E-TECH ELECTRIC|Grand Scénic|Symbioz|Talisman|Trafic|Twingo|Twizy|Vel Satis|Wind|Zoe"),
+  "Rolls-Royce": list("Corniche|Cullinan=CULLINAN/BLACK BADGE CULLINAN|Dawn|Ghost=GHOST/BLACK BADGE GHOST|Phantom|Silver Seraph|Spectre=SPECTRE/BLACK BADGE SPECTRE|Wraith"),
+  Rover: list("200=200/214/216/218/220|25|400=400/414/416/418/420|45|600=600/618/620/623|75|800=800/820/825|Streetwise"),
+  Saab: list("900|9000|9-3=9-3/93/YS3D|9-4X|9-5=9-5/95|9-7X"),
+  Seat: list("Alhambra|Altea|Altea Freetrack|Altea XL|Arona|Arosa|Ateca|Cordoba|Exeo|Exeo ST|Ibiza|Ibiza ST|Inca|Leon|Leon ST=LEON ST/LEON SPORTSTOURER/LEON SP|Marbella|Mii|Tarraco|Toledo"),
+  Seres: list("3|5"),
+  Škoda: list("Citigo|Elroq|Enyaq|Epiq|Fabia|Favorit|Felicia|Kamiq|Karoq|Kodiaq|Kushaq|Octavia|Peaq|Praktik|Rapid|Roomster|Scala|Superb|Yeti"),
+  Smart: [{ name: "Fortwo", aliases: [], pattern: /^SMART$/ }, ...list("#1|#3|#5|Crossblade|Forfour=FORFOUR/EQ FORFOUR|Fortwo=FORTWO/EQ FORTWO/CITY-COUPE/CITY-CABRIO/ELECTRIC DRIVE|Roadster")],
+  SsangYong: list("Actyon|Korando|Kyron|Musso|Rexton|Rodius|Tivoli|Torres|XLV"),
+  Subaru: list("BRZ|Crosstrek|E-Outback|Forester|Impreza|Justy|Legacy|Levorg|Libero|Outback|Solterra|SVX|Trezia|Tribeca=TRIBECA/B9 TRIBECA|Uncharted|Vivio|WRX|XV"),
+  Suzuki: list("Across|Alto|Baleno|Carry|Celerio|e Vitara=E VITARA|Grand Vitara|Ignis|Jimny|Kizashi|Liana|S-Cross|Samurai|Splash|Swace|Swift|SX4|SX4 S-Cross|Vitara|Wagon R=WAGON R/WAGON R+|X-90"),
+  Tesla: list("Cybertruck|Model 3|Model S|Model X|Model Y|Roadster"),
+  Toyota: list("Auris|Avensis|Avensis Verso|Aygo|Aygo X|bZ3X|bZ4X|C-HR|C-HR+|Camry|Carina|Celica|Corolla|Corolla Cross|Corolla Verso|FJ Cruiser|GR86=GR86/GR 86|GT86=GT86/86|Hiace|Highlander|Hilux|iQ|Land Cruiser|Mirai|MR2|Paseo|Picnic|Previa|Prius|Prius+=PRIUS+/PRIUS PLUS|Proace|Proace City|Proace Max|Proace Verso|RAV4=RAV4/RAV 4|Sienna|Starlet|Supra=SUPRA/GR SUPRA|Tundra|Urban Cruiser|Verso|Verso-S|Yaris|Yaris Cross|Yaris Verso"),
+  VinFast: list("VF 6|VF 7|VF 8|VF 9"),
+  Volkswagen: list("Amarok|Arteon|Beetle|New Beetle|Bora|Caddy|California=CALIFORNIA/TRANSPORTER CALIFORNIA|Caravelle|CC=CC/PASSAT CC|Corrado|Crafter|e-Crafter|Eos|Fox|Golf|Golf Plus|Golf Sportsvan|Grand California|ID.3|ID.4|ID.5|ID.7|ID. Buzz|ID. Polo|ID. Cross|Jetta|LT|Lupo|Multivan|Passat|Phaeton|Polo|Scirocco|Sharan|T-Cross|T-Roc|Taigo|Tayron|Tiguan|Tiguan Allspace|Touareg|Touran|Transporter=TRANSPORTER/KOMBI|up!=UP|Vento|XL1"),
+  Volvo: list("850|940|960|C30|C40|C70|EC40|EM90|ES90|EX30|EX40|EX60|EX90|S40|S60|S70|S80|S90|V40|V40 Cross Country|V50|V60|V60 Cross Country|V70|V90|V90 Cross Country|XC40|XC60|XC70|XC90"),
+  XPeng: list("G6|G9|L03|P7|P7+|X9"),
+  Zeekr: list("001|7X|7GT|X"),
+  BMW: [
+    { name: "2-serie Active Tourer", aliases: [], pattern: /^2.. ?.*ACTIVE ?TOURER/ },
+    { name: "2-serie Gran Tourer", aliases: [], pattern: /^2.. ?.*GRAN ?TOURER/ },
+    { name: "2-serie Gran Coupé", aliases: [], pattern: /^M?2.. ?.*GRAN ?COUPE/ },
+    { name: "4-serie Gran Coupé", aliases: [], pattern: /^M?4.. ?.*GRAN ?COUPE/ },
+    { name: "6-serie Gran Turismo", aliases: [], pattern: /^6.. ?.*GRAN ?TURISMO/ },
+    { name: "3-serie Gran Turismo", aliases: [], pattern: /^3.. ?.*GRAN ?TURISMO/ },
+    { name: "5-serie Gran Turismo", aliases: [], pattern: /^5.. ?.*GRAN ?TURISMO/ },
+    ...["i3", "i4", "i5", "i7", "i8", "iX", "iX1", "iX2", "iX3"].map((n) => ({ name: n, aliases: [], pattern: new RegExp(`^${n.toUpperCase()}(S|\\b)`) })),
+    ...[1, 2, 3, 4, 5, 6, 7].map((n) => ({ name: `X${n}`, aliases: [], pattern: new RegExp(`^X${n}(?!\\d)`) })),
+    { name: "XM", aliases: ["XM"] },
+    ...[1, 3, 4, 8].map((n) => ({ name: `Z${n}`, aliases: [], pattern: new RegExp(`^Z${n}`) })),
+    ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ name: `${n}-serie`, aliases: [], pattern: new RegExp(`^(M ?${n}(?!\\d)|M?${n}\\d\\d(?!\\d)|${n}ER REIHE|${n} SERIES)`) })),
+  ],
+};
+
+/** BMW registreerde lang alleen "X REIHE" en "Z REIHE"; de wielbasis (cm) wijst het model aan. */
+export const BY_WHEELBASE = {
+  BMW: (r) => {
+    const name = r.handelsbenaming ?? "";
+    const wb = Number(r.wielbasis);
+    if (/^X[ -](REIHE|SERIES)/.test(name)) return { 276: "X1", 279: "X3", 280: "X3", 281: "X3", 282: "X5" }[wb] ?? (wb === 293 && r.type !== "X6" ? "X5" : undefined);
+    if (/^Z[ -](REIHE|SERIES)/.test(name)) return { 245: "Z3", 246: "Z3", 249: "Z4", 250: "Z4" }[wb];
+    return undefined;
+  },
+};

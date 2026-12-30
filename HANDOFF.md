@@ -211,6 +211,23 @@ Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lok
 Open voor Antigravity (niet dringend):
 - [ ] **29. `/map`, transporteur:** vraagt 500 open ritten op, maar `get_open_shipments` geeft er maximaal 200. Boven de 200 kan een autobedrijf ten onrechte `"Geen open ritten meer gevonden"` tonen. Haal bij een klik de ontbrekende ritten op met `p_shipment_id`.
 
+#### Modellenlijst: merk, model, uitvoering (Claude, 30-12)
+Verzoek Léon: kiezen uit merk → model → hoofduitvoering en dan gewicht en maten laten invullen, **ook zonder Nederlands kenteken**. Oorzaak van het handmatige invullen: `/shipments/new` vult nu alleen in na een klik op "RDW check" en alleen bij een NL-kenteken.
+
+- **`GET /api/vehicles/catalog`** → `{ makes: string[] }` · `?make=Volkswagen` → `{ models: string[] }` · `?make=Volkswagen&model=Golf` → `{ versions: CatalogVersion[] }`. Sessie verplicht (`401`). Onbekend merk of model → `200` met lege lijst. Geen env vars en geen migratie.
+- **`CatalogVersion`** (`@/lib/vehicles/catalog`, gebruik `import type`): `id, label, body_type, year_from, year_to, weight_kg, length_mm, width_mm, height_mm, wheelbase_mm`. Maten en gewicht kunnen `null` zijn. `label` is klaar om te tonen: `"Stationwagen, 2013 t/m 2020, 4,57 m lang"`. Nieuwste eerst.
+- 87 merken, ongeveer 1.190 modellen en 3.300 uitvoeringen (personenauto's en bestelwagens tot 5 ton, vanaf 1998). Campers en vrachtwagens zitten er niet in.
+- Bron: open voertuiggegevens met CC0-licentie, commercieel gebruik mag. Volgens de bijsluiter mag een toepassing **niet vermelden dat gegevens van de RDW komen**. Noem de bron dus niet bij deze lijst.
+- Bijwerken (bijv. twee keer per jaar): `node scripts/fetch-vehicle-catalog.mjs /tmp/voertuigen` en daarna `node scripts/build-vehicle-catalog.mjs /tmp/voertuigen`. Nieuw model: naam toevoegen in `scripts/vehicle-models.mjs`.
+
+Taken Antigravity (nummers 30 t/m 39 zijn voor het adresboek):
+- [ ] **40. `/shipments/new`: keuzelijsten Merk → Model → Uitvoering**, doorzoekbaar, bij **elk** kentekenland en ook zonder kenteken. Merk en Model blijven vrij in te typen voor wat niet in de lijst staat (lege lijst = gewoon tekstveld, geen foutmelding). Nieuw merk leegt model en uitvoering; nieuw model leegt de uitvoering.
+  - Bij kiezen van een uitvoering: vul `weight_kg`, `length_mm`, `width_mm` en `height_mm`; laat een veld leeg bij `null`. Alle velden blijven aanpasbaar. Toon eronder: *"Standaardwaarden voor deze uitvoering. Controleer ze en pas ze zo nodig aan."*
+  - Overschrijf geen waarden die uit de kentekencheck komen of die de gebruiker zelf heeft aangepast, tenzij de gebruiker daarna opnieuw een uitvoering kiest.
+  - `rdw_verified` blijft `false` bij invullen via de lijst. `model` op de rit blijft de modelnaam, bijv. `"Golf"`.
+- [ ] **41. `/shipments/new`: NL-kenteken automatisch opzoeken** zodra er 6 tekens staan (`normalizePlate`, 400 ms wachten, oude aanvraag afbreken). De knop blijft voor opnieuw proberen. Bij `{ found: false }` en bij een buitenlands kenteken verwijzen naar de keuzelijst in plaats van *"Vul gegevens handmatig in"*.
+- [ ] **42. Uitleg bovenaan `/shipments/new` aanpassen:** *"Vul een Nederlands kenteken in of kies merk, model en uitvoering. Gewicht en maten vullen we dan in."*
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.

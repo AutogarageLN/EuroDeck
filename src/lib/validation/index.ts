@@ -12,3 +12,4 @@ export * from "./aviso";
 export * from "./admin";
 export * from "./notification";
 export * from "./auth";
+export * from "./vehicle";
