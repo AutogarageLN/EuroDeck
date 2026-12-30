@@ -9,8 +9,10 @@
 --   2. Biedingen: een geplaatst bod is alleen nog in te trekken, niet te wijzigen.
 --      accept_offer vergrendelt rit + bod en eist pricing_mode = 'bid'.
 --   3. Foto's: een verplichte foto is te vervangen zolang die fase niet getekend is.
+--   4. Digitale CMR uit tot een latere update: laden/afleveren kan zonder CMR-handtekening.
+--   5. Eigen volmacht uploaden: kolommen source en original_filename.
 --
--- Idempotent, wijzigt of verwijdert geen bestaande rijen. Let op: 0008 opnieuw draaien NA
+-- Idempotent, verwijdert geen rijen (bestaande documenten krijgen source = 'generated'). Let op: 0008 opnieuw draaien NA
 -- 0009 zet de ruimere policy uit 1a terug; draai 0009 er dan altijd achteraan.
 -- Werkt met de huidige UI. 0009 pas draaien als de UI get_open_shipments() gebruikt.
 -- ============================================================================
@@ -306,3 +308,145 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.replace_shipment_photo(UUID, TEXT, TEXT, DOUBLE PRECISION, DOUBLE PRECISION) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.replace_shipment_photo(UUID, TEXT, TEXT, DOUBLE PRECISION, DOUBLE PRECISION) TO authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 4. Digitale CMR = latere update (besluit Léon, 30-12). Eén schakelaar voor database,
+--    API en UI. Staat hij uit, dan vraagt laden/afleveren geen CMR-handtekeningen meer;
+--    de 6 foto's per fase blijven verplicht. Aanzetten kan later met een nieuwe migratie
+--    die deze functie `SELECT true` laat teruggeven. Bestaande CMR's blijven staan.
+-- ----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.digital_cmr_enabled()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SET search_path = public
+AS $$
+  SELECT false;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.digital_cmr_enabled() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.digital_cmr_enabled() TO authenticated, service_role;
+
+-- Gelijk aan 0002, behalve: CMR-controle achter de schakelaar en de rit wordt vergrendeld.
+CREATE OR REPLACE FUNCTION public.transition_shipment_status(
+  p_shipment_id UUID,
+  p_new_status public.shipment_status
+)
+RETURNS public.shipments
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_shipment public.shipments;
+  v_photo_count INTEGER;
+  v_cmr public.transport_documents;
+  v_cmr_required BOOLEAN := public.digital_cmr_enabled();
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Authentication required';
+  END IF;
+
+  SELECT * INTO v_shipment FROM public.shipments WHERE id = p_shipment_id FOR UPDATE;
+  IF v_shipment.id IS NULL THEN
+    RAISE EXCEPTION 'Shipment not found';
+  END IF;
+
+  IF p_new_status = 'cancelled' THEN
+    IF auth.uid() IS DISTINCT FROM v_shipment.dealer_id THEN
+      RAISE EXCEPTION 'Only the dealer can cancel this shipment';
+    END IF;
+    IF v_shipment.status NOT IN ('open', 'matched') THEN
+      RAISE EXCEPTION 'Cannot cancel after vehicle has been loaded';
+    END IF;
+
+    UPDATE public.shipments
+    SET status = 'cancelled', cancelled_at = now()
+    WHERE id = p_shipment_id
+    RETURNING * INTO v_shipment;
+    RETURN v_shipment;
+  END IF;
+
+  IF p_new_status = 'loaded' THEN
+    IF auth.uid() IS DISTINCT FROM v_shipment.transporter_id THEN
+      RAISE EXCEPTION 'Only the assigned transporter can mark shipment as loaded';
+    END IF;
+    IF v_shipment.status <> 'matched' THEN
+      RAISE EXCEPTION 'Shipment must be in matched status before loading';
+    END IF;
+
+    SELECT COUNT(DISTINCT slot) INTO v_photo_count
+    FROM public.shipment_photos
+    WHERE shipment_id = p_shipment_id AND phase = 'pickup' AND slot <> 'extra_damage';
+    IF v_photo_count < 6 THEN
+      RAISE EXCEPTION 'All 6 required pickup photos must be uploaded before marking loaded (found %)', v_photo_count;
+    END IF;
+
+    IF v_cmr_required THEN
+      SELECT * INTO v_cmr FROM public.transport_documents
+      WHERE shipment_id = p_shipment_id AND doc_type = 'cmr'
+      ORDER BY created_at DESC LIMIT 1;
+      IF v_cmr.id IS NULL OR v_cmr.pickup_sender_signature_path IS NULL OR v_cmr.pickup_carrier_signature_path IS NULL THEN
+        RAISE EXCEPTION 'Pickup CMR signatures (sender and carrier) are required before marking loaded';
+      END IF;
+    END IF;
+
+    UPDATE public.shipments
+    SET status = 'loaded', loaded_at = now()
+    WHERE id = p_shipment_id
+    RETURNING * INTO v_shipment;
+    RETURN v_shipment;
+  END IF;
+
+  IF p_new_status = 'delivered' THEN
+    IF auth.uid() IS DISTINCT FROM v_shipment.transporter_id THEN
+      RAISE EXCEPTION 'Only the assigned transporter can mark shipment as delivered';
+    END IF;
+    IF v_shipment.status <> 'loaded' THEN
+      RAISE EXCEPTION 'Shipment must be loaded before marking delivered';
+    END IF;
+
+    SELECT COUNT(DISTINCT slot) INTO v_photo_count
+    FROM public.shipment_photos
+    WHERE shipment_id = p_shipment_id AND phase = 'dropoff' AND slot <> 'extra_damage';
+    IF v_photo_count < 6 THEN
+      RAISE EXCEPTION 'All 6 required dropoff photos must be uploaded before marking delivered (found %)', v_photo_count;
+    END IF;
+
+    IF v_cmr_required THEN
+      SELECT * INTO v_cmr FROM public.transport_documents
+      WHERE shipment_id = p_shipment_id AND doc_type = 'cmr'
+      ORDER BY created_at DESC LIMIT 1;
+      IF v_cmr.id IS NULL OR v_cmr.dropoff_consignee_signature_path IS NULL THEN
+        RAISE EXCEPTION 'Dropoff consignee CMR signature is required before marking delivered';
+      END IF;
+    END IF;
+
+    UPDATE public.shipments
+    SET status = 'delivered', delivered_at = now()
+    WHERE id = p_shipment_id
+    RETURNING * INTO v_shipment;
+    RETURN v_shipment;
+  END IF;
+
+  RAISE EXCEPTION 'Invalid status transition to %', p_new_status;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.transition_shipment_status(UUID, public.shipment_status) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.transition_shipment_status(UUID, public.shipment_status) TO authenticated, service_role;
+
+-- ----------------------------------------------------------------------------
+-- 5. Eigen (getekende) volmacht uploaden naast de gegenereerde. Toegang loopt via de
+--    bestaande policies op transport_documents en bucket transport-docs: alleen de dealer
+--    en de gekoppelde transporteur van de rit. Schrijven kan alleen via de API.
+-- ----------------------------------------------------------------------------
+ALTER TABLE public.transport_documents
+  ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'generated',
+  ADD COLUMN IF NOT EXISTS original_filename TEXT;
+
+DO $$ BEGIN
+  ALTER TABLE public.transport_documents
+    ADD CONSTRAINT transport_documents_source_check
+    CHECK (source = 'generated' OR (source = 'uploaded' AND doc_type = 'authorization'));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;

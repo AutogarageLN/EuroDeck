@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, notFoundOrForbidden, serverError } from "@/lib/api/respond";
 import { loadDocumentForParticipant } from "@/lib/documents/access";
+import { digitalCmrUnavailable } from "@/lib/documents/cmr-feature";
 import { renderAndStoreCmr } from "@/lib/documents/cmr-service";
 import { cmrStatus } from "@/lib/pdf/cmr";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -29,11 +30,15 @@ const COLUMNS: Record<CmrSign["signer_role"], SignColumns> = {
  *   pickup → sender | carrier (rit moet 'matched' zijn), dropoff → consignee (rit 'loaded', pickup compleet).
  * Een handtekening is onveranderlijk: tweede poging voor dezelfde rol → 409.
  * 200 → { document_id, signed_url, status: 'draft'|'pickup_partially_signed'|'pickup_signed'|'completed' }
+ * 409 cmr_coming_soon zolang de digitale CMR uit staat (digital_cmr_enabled(), migratie 0008).
  */
 export async function POST(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   const ctx = auth.ctx;
+
+  const unavailable = await digitalCmrUnavailable(ctx);
+  if (unavailable) return unavailable;
 
   const parsed = await parseJsonBody(request, cmrSignSchema);
   if (!parsed.ok) return parsed.response;

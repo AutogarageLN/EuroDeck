@@ -76,6 +76,7 @@ Tabellen (volledige SQL in `supabase/migrations/0001_init.sql`):
 - `transition_shipment_status(p_shipment_id, p_new_status)`
 - `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)` (0005, compounds/locaties)
 - `get_open_shipments(p_shipment_id, p_limit)` (0008, open ritten zonder gevoelige velden)
+- `digital_cmr_enabled()` (0008, schakelaar; `false` = digitale CMR komt later)
 - `replace_shipment_photo(p_photo_id, p_storage_path, p_note, p_lat, p_lng)` (0008)
 - `verify_authorization(p_token)` (0006, publiek: QR-check afhaalmachtiging)
 
@@ -94,6 +95,7 @@ Alle routes vereisen geldige Supabase-sessie (401 zonder sessie) en valideren in
   Body: `{ shipment_id, language: 'nl'|'de'|'en', truck_plate, driver_full_name, id_note?: string }`
   Let op: geen BSN of ID-scans accepteren/opslaan.
   Returns: `{ document_id, doc_number, signed_url }`
+- `POST /api/documents/authorization/upload` (multipart: eigen volmacht als PDF, zie `HANDOFF.md` Fase 6)
 - `POST /api/documents/cmr`
   Body: `{ shipment_id, language: 'nl'|'de'|'en', reservations_box18?: string, special_agreements_box19?: string }`
   Bouwt immutable `payload_json` met alle 24 CMR-vakken, genereert PDF, uploadt naar `transport-docs`.

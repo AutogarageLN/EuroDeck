@@ -43,6 +43,24 @@ export const authorizationRequestSchema = z
   .strict(); // onbekende velden (bijv. bsn, id_scan) → 400
 export type AuthorizationRequest = z.infer<typeof authorizationRequestSchema>;
 
+/** Max. bestandsgrootte van een geüploade volmacht (Vercel accepteert ca. 4,5 MB per request). */
+export const MAX_AUTHORIZATION_UPLOAD_BYTES = 4 * 1024 * 1024;
+
+/** Lege formuliervelden tellen als niet ingevuld. */
+const emptyToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === "" ? undefined : v);
+
+/** Tekstvelden van POST /api/documents/authorization/upload (multipart, naast `file`). */
+export const authorizationUploadSchema = z
+  .object({
+    shipment_id: uuidSchema,
+    language: z.preprocess(emptyToUndefined, docLangSchema.default("nl")),
+    truck_plate: z.preprocess(emptyToUndefined, licensePlateSchema.optional()),
+    driver_full_name: z.preprocess(emptyToUndefined, requiredText(200).optional()),
+    no_id_copy: z.literal("true", { error: "Bevestig dat het bestand geen kopie van een identiteitsbewijs of BSN bevat" }),
+  })
+  .strict(); // onbekende velden (bijv. bsn, id_scan) → 400
+export type AuthorizationUpload = z.infer<typeof authorizationUploadSchema>;
+
 export const cmrCreateSchema = z
   .object({
     shipment_id: uuidSchema,

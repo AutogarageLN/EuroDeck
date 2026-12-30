@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiError, notFoundOrForbidden, serverError } from "@/lib/api/respond";
 import { loadParties, loadShipmentForParticipant } from "@/lib/documents/access";
+import { digitalCmrUnavailable } from "@/lib/documents/cmr-feature";
 import { renderAndStoreCmr } from "@/lib/documents/cmr-service";
 import { generateDocNumber } from "@/lib/documents/doc-number";
 import { buildCmrPayload } from "@/lib/pdf/cmr";
@@ -18,11 +19,15 @@ export const runtime = "nodejs";
  * Bouwt immutable payload_json (24 vakken), genereert PDF (+ foto-overzicht + disclaimer).
  * 201 → { document_id, doc_number, signed_url }
  * 403 geen deelnemer · 409 rit niet matched of er is al een (deels) ondertekende CMR
+ * 409 cmr_coming_soon zolang de digitale CMR uit staat (digital_cmr_enabled(), migratie 0008).
  */
 export async function POST(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
   const ctx = auth.ctx;
+
+  const unavailable = await digitalCmrUnavailable(ctx);
+  if (unavailable) return unavailable;
 
   const parsed = await parseJsonBody(request, cmrCreateSchema);
   if (!parsed.ok) return parsed.response;

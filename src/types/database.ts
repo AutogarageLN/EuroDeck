@@ -222,6 +222,10 @@ export type TransportDocumentRow = {
   verified_count?: number;
   /** 0006 */
   last_verified_at?: string | null;
+  /** 0008: `uploaded` = eigen volmacht van de dealer (geen QR, geen vaste payload). */
+  source?: "generated" | "uploaded";
+  /** 0008: oorspronkelijke bestandsnaam bij `uploaded`. */
+  original_filename?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -505,6 +509,10 @@ export type Database = {
           p_lng?: number | null;
         };
         Returns: ShipmentPhotoRow;
+      };
+      digital_cmr_enabled: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
       };
       transition_shipment_status: {
         Args: { p_shipment_id: string; p_new_status: ShipmentStatus };

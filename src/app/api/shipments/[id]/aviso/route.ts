@@ -192,7 +192,7 @@ async function sendAviso(request: Request, ctx: AuthContext, access: ShipmentAcc
       authorization: authorization
         ? {
             docNumber: authorization.doc_number,
-            verifyUrl: authorization.verification_token ? authorizationVerifyUrl(authorization.verification_token, origin) : null,
+            verifyUrl: authorization.verification_token && authorization.source !== "uploaded" ? authorizationVerifyUrl(authorization.verification_token, origin) : null,
           }
         : null,
       note: body.note ?? null,
