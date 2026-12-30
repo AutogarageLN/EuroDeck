@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   });
   if (error) return serverError("locations: search", error);
 
-  return NextResponse.json({ locations: data ?? [] }, { headers: { "Cache-Control": "private, max-age=60" } });
+  return NextResponse.json({ locations: data ?? [] }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 /**

@@ -75,6 +75,7 @@ Tabellen (volledige SQL in `supabase/migrations/0001_init.sql`):
 - `accept_offer(p_offer_id)`
 - `transition_shipment_status(p_shipment_id, p_new_status)`
 - `search_locations(p_query, p_country, p_lat, p_lng, p_radius_m, p_type, p_limit)` (0005, compounds/locaties)
+- `import_locations(p_items)` en `remember_location(...)` (0012, eigen adresboek)
 - `get_open_shipments(p_shipment_id, p_limit)` (0008, open ritten zonder gevoelige velden)
 - `get_open_dealers()` (0010, autobedrijven met open ritten per ophaalplaats, alleen voor geverifieerde transporteurs)
 - `digital_cmr_enabled()` (0008, schakelaar; `false` = digitale CMR komt later)

@@ -4,6 +4,17 @@ import { latitudeSchema, licensePlateSchema, longitudeSchema, optionalText, requ
 /** Geldigheid van een kaart-pin: 12, 24 (standaard) of 48 uur. */
 export const availabilityValidHoursSchema = z.union([z.literal(12), z.literal(24), z.literal(48)]).default(24);
 
+/** Kalenderdag zonder tijd, bijv. "2027-01-15" (waarde van <input type="date">). Leeg = niet opgegeven. */
+export const calendarDateSchema = z.preprocess((v) => (v === "" || v === null ? undefined : v), z.iso.date().optional());
+
+/** Vertrek en aankomst zijn los in te vullen; samen moet aankomst op of na vertrek liggen. */
+export const tripDatesSchema = z
+  .object({ departure_date: calendarDateSchema, arrival_date: calendarDateSchema })
+  .refine((v) => !v.departure_date || !v.arrival_date || v.arrival_date >= v.departure_date, {
+    message: "De aankomstdatum ligt vóór de vertrekdatum",
+    path: ["arrival_date"],
+  });
+
 export const availabilityUpsertSchema = z
   .object({
     current_label: requiredText(120),
@@ -29,6 +40,27 @@ export type AvailabilityUpsert = z.infer<typeof availabilityUpsertSchema>;
 
 export function expiresAtFromHours(hours: 12 | 24 | 48, now: Date = new Date()): string {
   return new Date(now.getTime() + hours * 3600_000).toISOString();
+}
+
+/** Verder vooruit dan dit blijft een pin nooit staan. */
+export const AVAILABILITY_MAX_DAYS = 60;
+
+/**
+ * `expires_at` voor de kaart-pin. Zonder datums: de gekozen 12/24/48 uur.
+ * Met datums blijft de pin minimaal staan tot en met de vertrekdag. Is die voorbij of niet
+ * ingevuld, dan tot en met de aankomstdag. Zo verdwijnt een rit van volgende week niet na 24 uur.
+ */
+export function availabilityExpiresAt(
+  input: { hours: 12 | 24 | 48; departure_date?: string | null; arrival_date?: string | null },
+  now: Date = new Date(),
+): string {
+  const byHours = now.getTime() + input.hours * 3600_000;
+  // 22:59:59 UTC = einde van de dag in Midden-Europa (in de zomer een uur later).
+  const nextDay = [input.departure_date, input.arrival_date]
+    .map((d) => (d ? Date.parse(`${d}T22:59:59Z`) : NaN))
+    .find((end) => end > now.getTime());
+  const latest = now.getTime() + AVAILABILITY_MAX_DAYS * 24 * 3600_000;
+  return new Date(Math.min(Math.max(byHours, nextDay ?? 0), latest)).toISOString();
 }
 
 /** Filters van de kaart → argumenten voor RPC get_live_drivers. */

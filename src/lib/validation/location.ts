@@ -86,3 +86,63 @@ export const locationCreateSchema = z
     }
   });
 export type LocationCreate = z.infer<typeof locationCreateSchema>;
+
+/** Straat mag leeg zijn: een vertrekpunt kan alleen een plaats zijn. */
+const addressBookFields = {
+  name: optionalText(200),
+  address: z.string().trim().max(300).default(""),
+  postal_code: optionalText(20),
+  city: requiredText(120),
+  country_code: countryCodeSchema,
+};
+
+/** Naam in het adresboek als de gebruiker er geen opgeeft: "Havenweg 1, Moerdijk" of "Venlo". */
+export function defaultLocationName(address: string, city: string): string {
+  return [address, city].filter(Boolean).join(", ").slice(0, 200);
+}
+
+export const ADDRESS_IMPORT_MAX_ROWS = 1000;
+
+/** Eén adres uit een import. Zonder naam wordt het adres de naam. */
+export const addressImportEntrySchema = z
+  .object({
+    ...addressBookFields,
+    notes: optionalText(1000),
+    lat: latitudeSchema.optional(),
+    lng: longitudeSchema.optional(),
+  })
+  .strict()
+  .refine((v) => (v.lat === undefined) === (v.lng === undefined), { path: ["lat"], message: "Geef lat én lng op" })
+  .transform((v) => {
+    const name = v.name && v.name.length >= 2 ? v.name : defaultLocationName(v.address, v.city);
+    return { ...v, name: name.length >= 2 ? name : `${name} (${v.country_code})` };
+  });
+export type AddressImportEntry = z.output<typeof addressImportEntrySchema>;
+
+/** POST /api/locations/import */
+export const addressImportSchema = z
+  .object({ entries: z.array(addressImportEntrySchema).min(1, "Geen adressen gevonden").max(ADDRESS_IMPORT_MAX_ROWS) })
+  .strict();
+
+/** POST /api/locations/remember: een net gebruikt adres. */
+export const rememberLocationSchema = z.object(addressBookFields).strict();
+
+/** GET /api/locations/own?limit=&offset= */
+export const addressBookQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(1000).default(1000),
+  offset: z.coerce.number().int().min(0).max(100_000).default(0),
+});
+
+/** PATCH /api/locations/[id]: alleen meegestuurde velden wijzigen; "" of null wist postcode en notitie. */
+export const locationUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2, "Minimaal 2 tekens").max(200),
+    address: z.string().trim().max(300),
+    postal_code: z.string().trim().max(20).nullable().transform((v) => v || null),
+    city: requiredText(120),
+    country_code: countryCodeSchema,
+    notes: z.string().trim().max(1000).nullable().transform((v) => v || null),
+  })
+  .partial()
+  .strict()
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Geen wijzigingen" });
