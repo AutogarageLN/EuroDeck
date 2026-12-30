@@ -164,6 +164,12 @@ Taken Antigravity (op verzoek van Léon uitgevoerd op `feat/ui-fase6-deel2` na m
 - [x] **14. `/profile`: blok "Wachtwoord wijzigen"** met hetzelfde gedeelde `ChangePasswordForm`-component (zonder veld voor huidig wachtwoord).
 - [x] **15. `/login`, account aanmaken:** valideert met `newPasswordSchema` en `minLength={PASSWORD_MIN_LENGTH}` (`10`), en `minLength` verwijderd bij gewoon inloggen zodat bestaande kortere wachtwoorden blijven werken.
 
+#### Controle van `feat/ui-fase6-deel2` (Claude, 30-12)
+Taken 2 t/m 5 en 8 t/m 15 gecontroleerd en akkoord. Nog te doen, op een nieuwe branch vanaf `main`:
+- [ ] **16. `/driver`, beschikbaarheid:** begin zonder verzonnen gegevens als Supabase is ingesteld. Nu staan kenteken `V-123-AB`, Eindhoven → Düsseldorf, 2 plekken, dubbeldeks en "met lier" vooraf ingevuld en gaan ze bij opslaan als echte gegevens naar de kaart. Leeg kenteken, geen bestemming, geen lier, en opslaan pas mogelijk na het kiezen van een vertrekpunt (GPS of stad).
+- [ ] **17. `/driver`, open ritten:** de terugval op `get_open_shipments` zet `distance_m: 0`, waardoor elke rit "0.0 km" toont. Toon daar geen afstand (`distance_m: null`).
+- [ ] **18. `/shipments/new`:** begin met een lege prijs (nu `295`) en lege ophaal- en afleverplaats (nu Düsseldorf en Eindhoven), zodat niemand per ongeluk een verzonnen prijs of plaats plaatst.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
