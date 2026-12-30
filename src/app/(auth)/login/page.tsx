@@ -11,10 +11,19 @@ import {
 } from "@/components/lib/supabase-browser";
 import type { UserRole } from "@/components/lib/types";
 import { useTheme } from "@/components/theme/ThemeProvider";
-import { safeNextPath } from "@/lib/validation";
+import {
+  newPasswordSchema,
+  PASSWORD_MIN_LENGTH,
+  passwordErrorMessage,
+  RESET_PASSWORD_PATH,
+  safeNextPath,
+} from "@/lib/validation";
 
 type AuthMode = "signin" | "signup";
 type AuthMethod = "password" | "magic";
+
+const FORGOT_NEUTRAL_MSG =
+  "Als dit adres bij ons bekend is, ontvang je een e-mail. Open de link in deze browser.";
 
 function LoginFormContent() {
   const router = useRouter();
@@ -27,6 +36,7 @@ function LoginFormContent() {
 
   const [mode, setMode] = useState<AuthMode>("signin");
   const [method, setMethod] = useState<AuthMethod>("password");
+  const [forgotMode, setForgotMode] = useState(false);
   const [role, setRole] = useState<UserRole>("dealer");
 
   const [email, setEmail] = useState("");
@@ -37,16 +47,66 @@ function LoginFormContent() {
   const [city, setCity] = useState("");
 
   const [loading, setLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(() =>
-    callbackError === "auth_callback"
-      ? "De inloglink is ongeldig of verlopen. Vraag een nieuwe link aan of log in met wachtwoord."
-      : null
-  );
+  const [errorMsg, setErrorMsg] = useState<string | null>(() => {
+    if (callbackError === "reset_link") {
+      return "Deze herstellink is ongeldig of verlopen. Vraag een nieuwe aan.";
+    }
+    if (callbackError === "auth_callback") {
+      return "De inloglink is ongeldig of verlopen. Vraag een nieuwe link aan of log in met wachtwoord.";
+    }
+    return null;
+  });
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const resolveDestination = (resolvedRole: UserRole) => {
     const fallback = resolvedRole === "transporter" ? "/driver" : "/map";
     return safeNextPath(rawNext, fallback);
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setErrorMsg("Vul uw e-mailadres in.");
+      return;
+    }
+
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setSuccessMsg(FORGOT_NEUTRAL_MSG);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const redirectTo =
+        typeof window !== "undefined"
+          ? `${window.location.origin}/api/auth/callback?next=${encodeURIComponent(
+              RESET_PASSWORD_PATH
+            )}`
+          : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        trimmedEmail,
+        { redirectTo }
+      );
+      if (
+        error &&
+        "code" in error &&
+        error.code === "over_email_send_rate_limit"
+      ) {
+        setErrorMsg("Te veel aanvragen, probeer het later opnieuw.");
+        return;
+      }
+      // Never disclose whether an account exists
+      setSuccessMsg(FORGOT_NEUTRAL_MSG);
+    } catch {
+      setSuccessMsg(FORGOT_NEUTRAL_MSG);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,6 +170,15 @@ function LoginFormContent() {
           setLoading(false);
           return;
         }
+        const pwCheck = newPasswordSchema.safeParse(password);
+        if (!pwCheck.success) {
+          setErrorMsg(
+            pwCheck.error.issues[0]?.message ??
+              `Gebruik minimaal ${PASSWORD_MIN_LENGTH} tekens`
+          );
+          setLoading(false);
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -129,7 +198,17 @@ function LoginFormContent() {
             },
           },
         });
-        if (error) throw error;
+        if (error) {
+          if (
+            "code" in error &&
+            typeof error.code === "string" &&
+            error.code === "weak_password"
+          ) {
+            setErrorMsg(passwordErrorMessage(error.code));
+            return;
+          }
+          throw error;
+        }
 
         if (data.session && data.user) {
           await supabase
@@ -185,6 +264,70 @@ function LoginFormContent() {
         </div>
 
         <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+          {forgotMode ? (
+            <form onSubmit={handleForgotSubmit} className="space-y-4">
+              <div>
+                <h1 className="text-[16px] font-semibold text-[var(--text-primary)]">
+                  Wachtwoord herstellen
+                </h1>
+                <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                  Vul uw e-mailadres in om een herstellink te ontvangen.
+                </p>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="forgot-email"
+                  className="mb-1 block text-[12px] font-medium text-[var(--text-secondary)]"
+                >
+                  Zakelijk e-mailadres
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="planning@bedrijf.nl"
+                  className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                />
+              </div>
+
+              {errorMsg && (
+                <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-3 py-2.5 text-[12px] text-[var(--status-danger)]">
+                  {errorMsg}
+                </div>
+              )}
+
+              {successMsg && (
+                <div className="rounded-[8px] border border-[var(--status-available)]/40 bg-[var(--status-available)]/10 px-3 py-2.5 text-[12px] text-[var(--status-available)]">
+                  {successMsg}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex min-h-[48px] w-full cursor-pointer items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+              >
+                {loading ? "Versturen..." : "Herstellink versturen"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotMode(false);
+                  setErrorMsg(null);
+                  setSuccessMsg(null);
+                }}
+                className="w-full py-1 text-center text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Terug naar inloggen
+              </button>
+            </form>
+          ) : (
+          <>
           {/* Tabs */}
           <div className="grid grid-cols-2 gap-1 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-1">
             <button
@@ -340,12 +483,34 @@ function LoginFormContent() {
                   id="login-password"
                   type="password"
                   required={supabaseReady}
-                  minLength={6}
+                  minLength={mode === "signup" ? PASSWORD_MIN_LENGTH : undefined}
+                  autoComplete={
+                    mode === "signup" ? "new-password" : "current-password"
+                  }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimaal 6 tekens"
+                  placeholder={
+                    mode === "signup"
+                      ? `Minimaal ${PASSWORD_MIN_LENGTH} tekens`
+                      : "Uw wachtwoord"
+                  }
                   className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--accent-primary)] focus:outline-none"
                 />
+                {mode === "signin" && (
+                  <div className="mt-1.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotMode(true);
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                      }}
+                      className="text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-primary)]"
+                    >
+                      Wachtwoord vergeten?
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -460,6 +625,8 @@ function LoginFormContent() {
                 Direct naar Chauffeurs
               </Link>
             </p>
+          )}
+          </>
           )}
         </div>
       </div>

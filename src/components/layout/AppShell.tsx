@@ -34,7 +34,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme();
 
   const isStandalone =
-    pathname?.startsWith("/login") || pathname?.startsWith("/verify");
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/verify") ||
+    pathname?.startsWith("/reset-password");
   const isEdgeToEdge = pathname === "/map";
   const [isAdmin, setIsAdmin] = useState(false);
 

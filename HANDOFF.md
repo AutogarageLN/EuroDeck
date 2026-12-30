@@ -158,11 +158,11 @@ Backend is klaar:
 - `/reset-password` vereist een sessie (middleware).
 - Uit `@/lib/validation`: `RESET_PASSWORD_PATH`, `PASSWORD_MIN_LENGTH` (10), `newPasswordSchema`, `changePasswordSchema` (`{ password, confirm }`), `passwordErrorMessage(error.code)`.
 
-Taken Antigravity, op een nieuwe branch `feat/ui-wachtwoord` vanaf `feat/ui-fase6-deel2`. Haal eerst `main` erin binnen; de backend hierboven moet daar op staan.
-- [ ] **12. `/login`: "Wachtwoord vergeten?"** onder het wachtwoordveld (alleen bij inloggen met wachtwoord). Vraagt het e-mailadres en roept `resetPasswordForEmail(email, { redirectTo: origin + "/api/auth/callback?next=/reset-password" })` aan. Toon altijd dezelfde tekst: "Als dit adres bij ons bekend is, ontvang je een e-mail. Open de link in deze browser." Vertel dus nooit of een account bestaat. Alleen bij een limietfout (`over_email_send_rate_limit`): "Te veel aanvragen, probeer het later opnieuw." Bij `?error=reset_link`: "Deze herstellink is ongeldig of verlopen. Vraag een nieuwe aan."
-- [ ] **13. Nieuwe pagina `/reset-password`:** twee velden (nieuw wachtwoord en herhalen, `autoComplete="new-password"`), controle met `changePasswordSchema`, daarna `supabase.auth.updateUser({ password })`. Fout: `passwordErrorMessage(error.code)`. Gelukt: `supabase.auth.signOut({ scope: "others" })`, melding "Wachtwoord gewijzigd" en een knop naar de app.
-- [ ] **14. `/profile`: blok "Wachtwoord wijzigen"** met hetzelfde formulier (één gedeeld component). Vraag niet om het huidige wachtwoord: wie met een inloglink binnenkomt, kent dat vaak niet.
-- [ ] **15. `/login`, account aanmaken:** gebruik `newPasswordSchema` en `minLength={PASSWORD_MIN_LENGTH}`. Haal bij gewoon inloggen `minLength` weg, zodat bestaande kortere wachtwoorden blijven werken.
+Taken Antigravity (op verzoek van Léon uitgevoerd op `feat/ui-fase6-deel2` na merge met `main`):
+- [x] **12. `/login`: "Wachtwoord vergeten?"** onder het wachtwoordveld (alleen bij inloggen met wachtwoord). Roept `resetPasswordForEmail(email, { redirectTo: origin + "/api/auth/callback?next=/reset-password" })` aan, toont altijd dezelfde neutrale tekst (*"Als dit adres bij ons bekend is, ontvang je een e-mail. Open de link in deze browser."*), bij `over_email_send_rate_limit` *"Te veel aanvragen, probeer het later opnieuw."*, en bij `?error=reset_link` *"Deze herstellink is ongeldig of verlopen. Vraag een nieuwe aan."*
+- [x] **13. Nieuwe pagina `/reset-password`** (`src/app/reset-password/page.tsx`, standalone in `AppShell.tsx`): gedeeld `ChangePasswordForm`-component met twee velden (`autoComplete="new-password"`), `changePasswordSchema`, `supabase.auth.updateUser({ password })`, `passwordErrorMessage(error.code)`, `supabase.auth.signOut({ scope: "others" })`, melding `"Wachtwoord gewijzigd"` en knop `"Naar EuroDeck"`.
+- [x] **14. `/profile`: blok "Wachtwoord wijzigen"** met hetzelfde gedeelde `ChangePasswordForm`-component (zonder veld voor huidig wachtwoord).
+- [x] **15. `/login`, account aanmaken:** valideert met `newPasswordSchema` en `minLength={PASSWORD_MIN_LENGTH}` (`10`), en `minLength` verwijderd bij gewoon inloggen zodat bestaande kortere wachtwoorden blijven werken.
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.

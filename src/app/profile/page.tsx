@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
 import { DEMO_PROFILE } from "@/components/lib/demo-data";
 import {
   getSupabaseBrowserClient,
@@ -8,6 +9,7 @@ import {
 } from "@/components/lib/supabase-browser";
 import type { Profile } from "@/components/lib/types";
 import { SignatureCanvas } from "@/components/ui/SignatureCanvas";
+import { PASSWORD_MIN_LENGTH } from "@/lib/validation";
 
 const COUNTRY_OPTIONS = [
   { code: "NL", label: "Nederland (NL)" },
@@ -442,6 +444,19 @@ export default function ProfilePage() {
                 saving={savingSig}
                 saveLabel="Standaard handtekening opslaan"
               />
+            </div>
+
+            <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3">
+              <div>
+                <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">
+                  Wachtwoord wijzigen
+                </h2>
+                <p className="mt-1 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                  Stel een nieuw wachtwoord in (minimaal {PASSWORD_MIN_LENGTH}{" "}
+                  tekens). Andere actieve sessies worden uitgelogd.
+                </p>
+              </div>
+              <ChangePasswordForm compact />
             </div>
 
             <div className="rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-[12px] leading-relaxed text-[var(--text-secondary)]">
