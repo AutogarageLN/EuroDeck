@@ -12,6 +12,11 @@ export const MAX_COMPANY_DOCUMENT_BYTES = 4 * 1024 * 1024;
  */
 export const COMPANY_DOCUMENT_RETENTION_DAYS = 28;
 
+/** Nooit beoordeeld: uiterlijk 90 dagen na het uploaden weg, met dezelfde marge. Het bedrijf kan opnieuw uploaden. */
+export const UNREVIEWED_DOCUMENT_RETENTION_DAYS = 88;
+
+const daysBefore = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000).toISOString();
+
 const EXTENSION = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png" } as const;
 export type CompanyDocumentType = keyof typeof EXTENSION;
 
@@ -48,12 +53,11 @@ export async function latestCompanyDocument(admin: TypedSupabaseClient, userId: 
 
 /** Verwijdert bestanden van beoordeelde bewijsstukken na de bewaartermijn. Uitkomst en datum blijven staan. */
 export async function purgeReviewedDocuments(admin: TypedSupabaseClient, now = new Date()): Promise<number> {
-  const before = new Date(now.getTime() - COMPANY_DOCUMENT_RETENTION_DAYS * 86_400_000).toISOString();
   const { data, error } = await admin
     .from("company_documents")
     .select("id, storage_path")
     .not("storage_path", "is", null)
-    .lt("reviewed_at", before)
+    .lt("reviewed_at", daysBefore(now, COMPANY_DOCUMENT_RETENTION_DAYS))
     .limit(500);
   if (error) throw error;
   if (!data?.length) return 0;
@@ -66,5 +70,27 @@ export async function purgeReviewedDocuments(admin: TypedSupabaseClient, now = n
     .update({ storage_path: null, original_filename: null })
     .in("id", data.map((d) => d.id));
   if (updateError) throw updateError;
+  return data.length;
+}
+
+/** Verwijdert bewijsstukken die nooit beoordeeld zijn, inclusief de rij: er is geen uitkomst om te bewaren. */
+export async function purgeUnreviewedDocuments(admin: TypedSupabaseClient, now = new Date()): Promise<number> {
+  const { data, error } = await admin
+    .from("company_documents")
+    .select("id, storage_path")
+    .eq("status", "pending")
+    .lt("created_at", daysBefore(now, UNREVIEWED_DOCUMENT_RETENTION_DAYS))
+    .limit(500);
+  if (error) throw error;
+  if (!data?.length) return 0;
+
+  const { error: removeError } = await admin.storage.from(BUCKETS.company).remove(data.flatMap((d) => d.storage_path ?? []));
+  if (removeError) throw removeError;
+  const { error: deleteError } = await admin
+    .from("company_documents")
+    .delete()
+    .in("id", data.map((d) => d.id))
+    .eq("status", "pending");
+  if (deleteError) throw deleteError;
   return data.length;
 }

@@ -222,9 +222,9 @@ describe("opruimen na de bewaartermijn", () => {
   beforeEach(() => {
     s.files = ["oud", "recent", "open"];
     s.docs = [
-      { id: "1", status: "approved", storage_path: "oud", original_filename: "x", reviewed_at: ago(29) },
-      { id: "2", status: "rejected", storage_path: "recent", original_filename: "y", reviewed_at: ago(27) },
-      { id: "3", status: "pending", storage_path: "open", original_filename: "z", reviewed_at: null },
+      { id: "1", status: "approved", storage_path: "oud", original_filename: "x", created_at: ago(200), reviewed_at: ago(29) },
+      { id: "2", status: "rejected", storage_path: "recent", original_filename: "y", created_at: ago(200), reviewed_at: ago(27) },
+      { id: "3", status: "pending", storage_path: "open", original_filename: "z", created_at: ago(87), reviewed_at: null },
     ];
   });
 
@@ -241,6 +241,13 @@ describe("opruimen na de bewaartermijn", () => {
     expect(s.files).toEqual(["recent", "open"]);
     expect(s.docs[0]).toMatchObject({ status: "approved", storage_path: null, original_filename: null });
     expect(s.docs[0].reviewed_at).not.toBeNull();
+  });
+
+  it("verwijdert een nooit beoordeeld stuk vóór 90 dagen, met rij en al", async () => {
+    s.docs[2].created_at = ago(89);
+    expect(await (await cron("Bearer geheim")).json()).toEqual({ deleted: 2 });
+    expect(s.files).toEqual(["recent"]);
+    expect(s.docs.map((d) => d.id)).toEqual(["1", "2"]);
   });
 
   it("houdt het pad vast als verwijderen mislukt, zodat de volgende run het opnieuw probeert", async () => {

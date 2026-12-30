@@ -204,7 +204,7 @@ Besluit Léon: autobedrijven én transporteurs leveren bij het aanmelden bedrijf
 - **`GET /api/admin/companies?status=&role=&limit=&offset=`** → `{ companies: AdminCompany[], total }`, beide rollen, met het nieuwste bewijsstuk.
 - **`GET /api/admin/companies/[id]/document`** → 302 naar het bestand (link 60 seconden geldig) · `404` als er geen bestand (meer) is.
 - **`POST /api/admin/companies/[id]/verify`** body `{ verified: true, document_id }`, `{ verified: true, without_document: true }` of `{ verified: false, reason, document_id? }` → `{ id, is_verified }` · `409 document_changed`.
-- **Opruimen:** dagelijkse route (`vercel.json`) verwijdert het bestand 28 dagen na de beslissing; uitkomst en datum blijven. Werkt alleen met `CRON_SECRET` in Vercel.
+- **Opruimen:** dagelijkse route (`vercel.json`) verwijdert het bestand 28 dagen na de beslissing; uitkomst en datum blijven. Een nooit beoordeeld bewijs verdwijnt na 88 dagen en de status wordt dan weer `required`. Werkt alleen met `CRON_SECRET` in Vercel.
 
 Taken Antigravity (na 20 t/m 24):
 - [ ] **25. Stap 2 van het aanmelden: `/aanmelden/bewijs`** (alleen met sessie, anders naar `/login?next=/aanmelden/bewijs`). Uploaden kan pas na het bevestigen van het e-mailadres; laat `emailRedirectTo` op de aanmeldpagina's daarom via de callback hierheen wijzen (`next=/aanmelden/bewijs`) en stuur er ook heen als er direct een sessie is. Kies een bestand (KvK-uittreksel of buitenlands equivalent) en een verplicht vinkje `"Dit bestand bevat geen kopie van een identiteitsbewijs of BSN"`. Toon de status uit `GET /api/company/verification`, bij `rejected` de reden, en bij `missing_fields` eerst die velden (link naar `/profile`).
