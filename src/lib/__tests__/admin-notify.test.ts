@@ -151,6 +151,7 @@ describe("POST /api/shipments/[id]/notify", () => {
     expect((await NOTIFY(post({ event: "offer_created", offer_id: OFFER }), p(SHIPMENT))).status).toBe(403);
     expect((await NOTIFY(post({ event: "matched" }), p(SHIPMENT))).status).toBe(403);
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(state.adminClients).toBe(0);
   });
 
   it.each([

@@ -4,7 +4,7 @@
 
 ## Huidige Status
 - **Fase:** **Fase 4 compleet & live E2E getest op `main`** (Autobedrijf + Transporteur volledige keten geslaagd) → **Fase 5 Pilot-klaar**
-- **Laatste update door:** Claude Code (Backend Lead — Fase 5 taken 1 t/m 6; migratie 0007 en seed nog te draaien, UI-koppeling bij Antigravity)
+- **Laatste update door:** Claude Code (Backend Lead — Fase 6: beveiliging vóór livegang, migraties 0008 en 0009 nog **niet** live gedraaid)
 - **Actieve branches:** `main` (Fase 1–4 + E2E fixes + PWA/CSV/demo-toggle)
 
 ---
@@ -96,8 +96,8 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 - `GET /api/verify/[token]` → extra veld `auth_id_note: string|null` (ontbreekt zolang 0007 niet gedraaid is).
 
 #### Nog te doen door mens (Léon)
-1. [ ] `supabase/migrations/0007_signup_fields_notifications.sql` draaien in de Supabase SQL Editor.
-2. [ ] `supabase/seed/locations.sql` opnieuw draaien; de laatste regel moet `21` of meer tonen.
+1. [x] `supabase/migrations/0007_signup_fields_notifications.sql` draaien in de Supabase SQL Editor.
+2. [x] `supabase/seed/locations.sql` opnieuw draaien; de laatste regel moet `21` of meer tonen.
 3. [ ] `ADMIN_EMAILS` zetten in `.env.local` en Vercel, en lokaal `NEXT_PUBLIC_APP_URL=http://localhost:3040`.
 4. [ ] Locaties steekproefsgewijs bevestigen: de OPENLANE-lijst is ongedateerd, en bij Domeinen, MOSOLF en BLG Cuxhaven/Kelheim ontbreken afhaaltijden. Alle `verified_at` en coördinaten staan nog op `NULL`.
 
@@ -105,6 +105,42 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 1. **`/admin`:** lijst uit `GET /api/admin/transporters` met filter `pending`/`verified`/`all` en 1-klik (de)verifiëren. Bij `403 admin_only` een "geen toegang"-scherm; toon de menulink alleen als de GET `200` geeft.
 2. **Notificaties aansluiten** (zonder op het antwoord te wachten en zonder foutmelding aan de gebruiker, met `keepalive: true`): na een gelukte bod-insert `offer_created` met `offer_id: data.id`; na `accept_fixed_shipment` (ook op `/driver`) en `accept_offer` → `matched`; na `transition_shipment_status` → `loaded` / `delivered`. Niet in demo-modus.
 3. **`/verify/[token]`:** toon `auth_id_note` als die gevuld is ("ID-controle").
+
+### Fase 6: Livegang
+
+#### Backend — Claude Code (`claude/project-thread-pgx0iq`)
+Lokaal getest op PostgreSQL 16 + PostGIS, **niet** op de live Supabase. Typecheck, lint en 73/73 Vitest groen.
+- [x] **Migratie `0008_pre_launch_security.sql`** (werkt met de huidige UI):
+  - Volledige open ritten zijn alleen nog leesbaar voor geverifieerde transporteurs (tussenstap).
+  - RPC `get_open_shipments(p_shipment_id uuid = null, p_limit int = 100)` → `OpenShipment[]` (`src/types/database.ts`): open ritten zonder adres, contact, VIN, kenteken, vrijgavecode, instructies en dealer. Voor elke transporteur; dealers krijgen `[]`.
+  - `find_shipments_along_route`: zelfde signatuur, alleen nog voor transporteurs. `pickup_lat/lng` op 0,1 graad en `distance_m` op 5 km afgerond, straal omhoog afgerond op 5 km.
+  - Een geplaatst bod is niet meer te wijzigen, alleen in te trekken (`status = 'withdrawn'`). Andere prijs = intrekken + nieuw bod.
+  - RPC `replace_shipment_photo(p_photo_id, p_storage_path, p_note?, p_lat?, p_lng?)` → `ShipmentPhotoRow`.
+- [x] **Migratie `0009_restrict_open_shipments.sql`**: ook geverifieerde transporteurs lezen een open rit alleen nog via `get_open_shipments`. **Pas draaien nadat taak 1 hieronder live staat**, anders zien transporteurs geen open ritten. 0008 daarna niet los opnieuw draaien.
+- [x] `POST /api/shipments/[id]/notify` (`offer_created`) blijft werken na 0009. Contract ongewijzigd.
+- [x] `supabase/maintenance/remove_demo_drivers.sql`: optioneel, verwijdert alleen de 12 demochauffeurs uit 0001. Beslissing van Léon.
+
+#### Taken Antigravity (in deze volgorde)
+1. **Open ritten via de RPC (blokkeert 0009).** `supabase.rpc("get_open_shipments")` op alle plekken waar een transporteur een nog niet gekoppelde rit ziet:
+   - `/driver`: de fallback-select op `shipments` met `status = 'open'` vervangen.
+   - `/shipments`: voor transporteurs eigen ritten (select op `shipments`) samenvoegen met de RPC, ontdubbeld op `id`.
+   - `/shipments/[id]`: geeft de select niets terug, dan `rpc("get_open_shipments", { p_shipment_id: id })`. Toon alleen plaats/land, met de tekst "Volledige gegevens na de match". Accepteren en bieden blijven gelijk. Laad na `accept_fixed_shipment` de rit opnieuw.
+   - Niet-geverifieerde transporteurs: ritten tonen, acties uit, met de bestaande verificatiemelding.
+2. **Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen alleen nog als `isSupabaseConfigured()` `false` is:
+   - `/map`: 0 chauffeurs → lege staat "Geen chauffeurs in dit gebied"; ook de beginwaarde `useState(DEMO_DRIVERS)`.
+   - `/shipments`, `/shipments/[id]`, `/documents`, `/driver`, `/profile`: bij een fout een foutmelding, onbekende rit → "Rit niet gevonden".
+   - `/shipments/new`: zonder sessie naar `/login`, niet stil een demorit opslaan.
+3. **`/admin`** en **4. notificaties aansluiten**: zie Fase 5, taken 1 en 2.
+5. **Foto vervangen** in `SixPhotoChecklist`: knop "Opnieuw maken" bij een gevuld verplicht slot. Eerst uploaden naar een nieuw pad (`photoPath(...)`), dan `replace_shipment_photo`. Verbergen zodra voor die fase iemand de CMR heeft getekend. Fouttekst "locked" → "Foto staat vast: de CMR is al ondertekend."
+6. **Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
+7. **Lokale kaartwijzigingen** committen, zonder het demoscenario.
+
+#### Te doen door mens (Léon)
+1. [ ] PR beoordelen en mergen; daarna `0008` draaien.
+2. [ ] Na livegang van taak 1: `0009` draaien.
+3. [ ] Beslissen over `remove_demo_drivers.sql` (stap 1 in dat bestand toont eerst de rijen).
+4. [ ] Supabase: eigen SMTP, Site URL en redirect-URL's op het echte domein. Resend: domein verifiëren. Vercel: alle variabelen uit `.env.example`.
+5. [ ] Eén volledige testrit op het echte domein, inclusief mails.
 
 ---
 
