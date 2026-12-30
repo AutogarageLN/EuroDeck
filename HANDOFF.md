@@ -81,13 +81,7 @@ Bron: TransConnect-analyse (stap 1 t/m 3). 59/59 Vitest, typecheck + lint groen.
 - [x] **6. Polish:** een lokale of ontbrekende `NEXT_PUBLIC_APP_URL` valt terug op de origin van het request; NL-kentekens met streepjes op CMR en machtiging (vrachtwagen alleen als de vervoerder NL is), via `formatLicensePlate` uit `src/components/lib/format-plate.ts` (graag signatuur stabiel houden); `/admin` vereist een sessie in de middleware.
 
 #### API-contract Fase 5 (fouten: `{ error, code }`; 401 zonder sessie is `{ error: "unauthorized" }`)
-- `GET /api/admin/transporters?status=pending|verified|all&limit=1..200&offset=0` (standaard `all`, `100`, `0`)
-  → `200 { transporters: AdminTransporter[], total: number }`, niet-geverifieerd eerst, daarna nieuwste eerst. `total` telt alle rijen binnen het filter.
-  `AdminTransporter` (`src/types/database.ts`): `{ id: string, company_name: string, contact_name: string, email: string|null, phone: string|null, kvk_number: string|null, vat_number: string|null, city: string|null, country_code: string, is_verified: boolean, created_at: string }`.
-  · `400 invalid_request` · `401` · `403 admin_only`.
-- `POST /api/admin/transporters/[id]/verify` body `{ "verified": boolean }` (strict; `id` = `AdminTransporter.id`)
-  → `200 { id: string, is_verified: boolean }`, idempotent; `false` trekt de verificatie in (lopende ritten blijven staan).
-  · `400 invalid_request | invalid_json` · `401` · `403 admin_only` · `403 not_found_or_forbidden` (onbekend ID of geen transporteur).
+- `/api/admin/transporters` is vervallen (30-12). Gebruik `/api/admin/companies`, zie *Bedrijfscontrole bij aanmelden*.
 - Admin = bevestigd e-mailadres uit Supabase Auth staat in env `ADMIN_EMAILS` (komma-gescheiden, hoofdletterongevoelig). Leeg = niemand. Zet er alleen adressen in van accounts die al bestaan.
 - `POST /api/shipments/[id]/notify` body `{ "event": "offer_created", "offer_id": uuid }` of `{ "event": "matched" | "loaded" | "delivered" }`
   → `200 { status: "sent" }` · `200 { status: "skipped", reason: "email_not_configured" | "no_recipient" | "already_sent" }` · `200 { status: "failed" }` (gelogd op de server, opnieuw aanroepen mag)
@@ -191,7 +185,7 @@ Taken Antigravity (afgerond op `feat/ui-rollen`, inclusief taak 19 uit `feat/ui-
 - [x] **24. `/map` per rol:** autobedrijf laadt alleen transporteurs (`get_live_drivers`, roept `get_open_dealers` nooit aan). Geverifieerde transporteur laadt standaard `get_open_dealers()` + `get_open_shipments()` met eigen vierkante pin (`open_count`, pixel-spreiding bij samenvallende 0,1°-punten), linkerlijst met bedrijfsnaam (of `"Autobedrijf"` bij `null`), plaats, aantal en `"Locatie bij benadering"`, `DealerSlideOver.tsx` met open ritten + links naar `/shipments/[id]`, verversing bij vensterfocus en schakelaar `"Andere transporteurs tonen"` (standaard uit). Niet-geverifieerde transporteur ziet `"Uw account wordt gecontroleerd. Daarna ziet u autobedrijven met open ritten."`; RPC-fout toont gewone foutmelding zonder demodata.
 
 #### Bedrijfscontrole bij aanmelden (Claude, 30-12)
-Besluit Léon: autobedrijven én transporteurs leveren bij het aanmelden bedrijfsgegevens en een bewijs aan. Pas na goedkeuring in Beheer werkt het account volledig. Lokaal getest op PostgreSQL 16 + PostGIS; `0011` staat **niet** live.
+Besluit Léon: autobedrijven én transporteurs leveren bij het aanmelden bedrijfsgegevens en een bewijs aan. Pas na goedkeuring in Beheer werkt het account volledig. Lokaal getest op PostgreSQL 16 + PostGIS; `0011` staat live (30-12).
 
 - **Migratie `0011_company_verification.sql`:** zonder `is_verified` ziet niemand transporteurs, autobedrijven of open ritten van anderen, plaatst een autobedrijf geen rit en zet een transporteur zich niet op de kaart. Bestaande autobedrijven worden één keer goedgekeurd. Wie daarna bedrijfsnaam, land, KvK- of btw-nummer wijzigt, moet opnieuw goedgekeurd worden (een leeg nummer invullen mag wel).
 - **`signupSchema` gewijzigd:** `kvk_number`, `vat_number` en `country_code` zijn nu voor **beide** rollen verplicht. `signupMetadata()` stuurt ze mee.
@@ -208,6 +202,15 @@ Taken Antigravity (afgerond op `feat/ui-rollen`):
 - [x] **27. `/admin` voor beide rollen:** volledig over op `GET /api/admin/companies`, `GET /api/admin/companies/[id]/document` en `POST /api/admin/companies/[id]/verify` (ook de menulink-check in `AppShell.tsx` gebruikt nu `/api/admin/companies?limit=1` — **de oude `/api/admin/transporters`-routes worden nergens meer door de UI aangeroepen en mogen weg**). Filter op rol & status, KvK/btw/land, `"Bewijs bekijken"` in nieuw tabblad, `"Goedkeuren"` met `document_id` of aparte bevestiging met `without_document: true`, `"Afwijzen"` / `"Intrekken"` met verplichte reden, automatische lijstverversing bij `409 document_changed`, en de waarschuwing bij transporteurs.
 - [x] **28. `/profile`:** controleert vóór opslaan of een goedgekeurd bedrijf bedrijfsnaam, land, ingevuld KvK- of btw-nummer wijzigt (conform `protect_profile_fields` in `0011`), toont de waarschuwing `"Na deze wijziging controleren we uw bedrijf opnieuw. Tot die tijd kunt u geen ritten plaatsen of bekijken."` en vraagt expliciete bevestiging vóór het opslaan.
 
+#### Controle van `feat/ui-rollen` (Claude, 30-12)
+Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lokale Supabase (Auth, PostgREST, Storage, migraties 0001 t/m 0011): aanmelden, e-mail bevestigen, bewijs uploaden en vervangen, afwijzen, goedkeuren, intrekken, kaart en menu per rol. Hersteld:
+- **Inloggen kwam terug op `/login`:** het logo linkt naar `/map`, Next haalt die pagina vooraf op en bewaart de omleiding naar `/login`. Gebruik na in- en uitloggen `window.location.assign(...)`, geen `router.push`. Alleen zichtbaar in een productiebuild.
+- **Reden bij intrekken:** werd niet bewaard; het bedrijf ziet hem nu net als bij afwijzen.
+- `/aanmelden/bewijs` staat in `PROTECTED_PAGE_PREFIXES`; de oude `/api/admin/transporters`-routes zijn weg.
+
+Open voor Antigravity (niet dringend):
+- [ ] **29. `/map`, transporteur:** vraagt 500 open ritten op, maar `get_open_shipments` geeft er maximaal 200. Boven de 200 kan een autobedrijf ten onrechte `"Geen open ritten meer gevonden"` tonen. Haal bij een klik de ontbrekende ritten op met `p_shipment_id`.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
@@ -218,7 +221,7 @@ Taken Antigravity (afgerond op `feat/ui-rollen`):
 6. [ ] Supabase > Authentication > Sign In / Providers > Email: minimale wachtwoordlengte op 10 (pas dit samen aan met `PASSWORD_MIN_LENGTH`). Laat "huidig wachtwoord verplicht" uit.
 7. [ ] Optioneel, bij eigen SMTP: laat de link in het mailsjabloon "Reset password" wijzen naar `{{ .SiteURL }}/api/auth/callback?token_hash={{ .TokenHash }}&type=recovery`. Dan werkt de herstellink ook op een ander apparaat.
 8. [x] `0010_open_dealer_map.sql` staat live (30-12). Verifieer nooit een autobedrijf dat zich als transporteur aanmeldt: een geverifieerd account ziet bedrijfsnaam en ophaalplaats van open ritten.
-9. [ ] Akkoord op `0011` en `CRON_SECRET` in Vercel. Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
+9. [x] `0011` en `CRON_SECRET` staan live (30-12). Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
 
 ---
 

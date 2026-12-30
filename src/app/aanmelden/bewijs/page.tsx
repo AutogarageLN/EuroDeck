@@ -254,7 +254,8 @@ export default function CompanyProofPage() {
     if (supabase) {
       await supabase.auth.signOut();
     }
-    router.push("/login");
+    // Volledige navigatie: anders blijven pagina's van dit account in de routercache staan.
+    window.location.assign("/login");
   };
 
   const homePath = ROLE_HOME[userRole];

@@ -155,7 +155,8 @@ function LoginFormContent() {
             .single();
           if (profile?.role === "transporter") resolvedRole = "transporter";
         }
-        router.push(resolveDestination(resolvedRole));
+        // Volledige navigatie: de router bewaart omleidingen van vóór het inloggen (Next prefetcht links).
+        window.location.assign(resolveDestination(resolvedRole));
       }
     } catch (err) {
       setErrorMsg(
@@ -186,7 +187,7 @@ function LoginFormContent() {
 
       <div className="w-full max-w-[420px] space-y-6">
         <div className="flex flex-col items-center text-center">
-          <Link href="/map">
+          <Link href="/map" prefetch={false}>
             <EuroDeckLogo />
           </Link>
           <p className="mt-2 text-[13px] text-[var(--text-secondary)]">

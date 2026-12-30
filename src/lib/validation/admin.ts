@@ -1,22 +1,15 @@
 import { z } from "zod";
 import { requiredText, userRoleSchema, uuidSchema } from "./common";
 
-/** GET /api/admin/transporters?status=&limit=&offset= */
-export const adminTransportersQuerySchema = z
+/** GET /api/admin/companies?status=&role=&limit=&offset= */
+export const adminCompaniesQuerySchema = z
   .object({
     status: z.enum(["pending", "verified", "all"]).default("all"),
+    role: userRoleSchema.optional(),
     limit: z.coerce.number().int().min(1).max(200).default(100),
     offset: z.coerce.number().int().min(0).default(0),
   })
   .strict();
-export type AdminTransportersQuery = z.infer<typeof adminTransportersQuerySchema>;
-
-/** POST /api/admin/transporters/[id]/verify */
-export const adminVerifySchema = z.object({ verified: z.boolean() }).strict();
-export type AdminVerify = z.infer<typeof adminVerifySchema>;
-
-/** GET /api/admin/companies?status=&role=&limit=&offset= */
-export const adminCompaniesQuerySchema = adminTransportersQuerySchema.extend({ role: userRoleSchema.optional() });
 
 /**
  * POST /api/admin/companies/[id]/verify

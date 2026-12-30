@@ -250,12 +250,6 @@ export type ShipmentAvisoRow = {
   created_at: string;
 };
 
-/** Rij uit GET /api/admin/transporters. */
-export type AdminTransporter = Pick<
-  ProfileRow,
-  "id" | "company_name" | "contact_name" | "email" | "phone" | "kvk_number" | "vat_number" | "city" | "country_code" | "is_verified" | "created_at"
->;
-
 /** 0011: bewijs van inschrijving. Alleen via de service role te lezen of te schrijven. */
 export type CompanyDocumentStatus = "pending" | "approved" | "rejected";
 export type CompanyDocumentRow = {
@@ -283,8 +277,10 @@ export type CompanyVerification = {
 };
 
 /** Rij uit GET /api/admin/companies. `document` = het nieuwste bewijsstuk. */
-export type AdminCompany = AdminTransporter & {
-  role: UserRole;
+export type AdminCompany = Pick<
+  ProfileRow,
+  "id" | "role" | "company_name" | "contact_name" | "email" | "phone" | "kvk_number" | "vat_number" | "city" | "country_code" | "is_verified" | "created_at"
+> & {
   document:
     | (Pick<CompanyDocumentRow, "id" | "original_filename" | "content_type" | "status" | "rejection_reason" | "reviewed_at" | "created_at"> & {
         /** false = bestand is na de bewaartermijn verwijderd. */

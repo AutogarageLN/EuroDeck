@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ClipboardList,
   FileText,
@@ -54,7 +54,6 @@ function getNavForRole(role: UserRole | null): NavItem[] {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { theme, toggleTheme } = useTheme();
   const supabaseReady = isSupabaseConfigured();
 
@@ -150,7 +149,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     setUserRole(null);
     setIsAdmin(false);
-    router.push("/login");
+    // Volledige navigatie: anders blijven pagina's van dit account in de routercache staan.
+    window.location.assign("/login");
   };
 
   if (isStandalone) {

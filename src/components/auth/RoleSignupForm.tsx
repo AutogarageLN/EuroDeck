@@ -168,7 +168,8 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
       }
 
       if (data.session) {
-        router.push(PROOF_STEP_PATH);
+        // Volledige navigatie: de router bewaart omleidingen van vóór het inloggen (Next prefetcht links).
+        window.location.assign(PROOF_STEP_PATH);
         return;
       }
 
