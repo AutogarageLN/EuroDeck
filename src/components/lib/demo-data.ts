@@ -8,8 +8,11 @@ import type {
   TransportDocumentRow,
 } from "./types";
 
-// Deterministic future ISO timestamps so SSR and client hydration always match cleanly
-const BASE_EPOCH = Date.UTC(2026, 11, 19, 12, 0, 0);
+// Timestamps relative to the start of the current UTC hour: stable between SSR
+// and client hydration (same hour), but demo pins never expire for good. A fixed
+// date here made every demo driver vanish from /map ~2 days after it was set.
+const HOUR_MS = 3600 * 1000;
+const BASE_EPOCH = Math.floor(Date.now() / HOUR_MS) * HOUR_MS;
 
 const inHours = (hours: number) =>
   new Date(BASE_EPOCH + hours * 3600 * 1000).toISOString();
@@ -19,7 +22,7 @@ const agoMinutes = (minutes: number) =>
 
 /**
  * Exact mirror of the 12 demo drivers seeded in supabase/migrations/0001_init.sql.
- * Used seamlessly as preview data when Supabase is not yet connected or returns demo rows.
+ * Used as preview data when Supabase is not configured.
  */
 export const DEMO_DRIVERS: LiveDriver[] = [
   {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type L from "leaflet";
 import { getMapboxToken } from "@/components/lib/supabase-browser";
 import type { LiveDriver } from "@/components/lib/types";
@@ -60,6 +60,7 @@ export function EuropeMapCanvas({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const [mapReady, setMapReady] = useState(false);
 
   // Keep latest callbacks in refs so Leaflet never re-initializes or tears down markers during pan/zoom
   const onSelectDriverRef = useRef(onSelectDriver);
@@ -140,6 +141,9 @@ export function EuropeMapCanvas({
       markersLayerRef.current = markersLayer;
 
       requestAnimationFrame(() => map.invalidateSize());
+      // Leaflet loads async: re-run the marker effect once the map exists,
+      // otherwise markers stay empty when drivers were already set (demo data).
+      setMapReady(true);
 
       if (typeof ResizeObserver !== "undefined" && containerRef.current) {
         resizeObserver = new ResizeObserver(() => {
@@ -285,7 +289,7 @@ export function EuropeMapCanvas({
         onSelectDriverRef.current(driver);
       });
     });
-  }, [drivers, selectedDriver, selectedDriverId, theme]);
+  }, [drivers, selectedDriver, selectedDriverId, theme, mapReady]);
 
   // Pan/fit ONLY when a DIFFERENT driver is newly selected (never on bounds refetch!)
   useEffect(() => {
