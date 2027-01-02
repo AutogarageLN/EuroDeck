@@ -80,9 +80,10 @@ Tabellen (volledige SQL in `supabase/migrations/0001_init.sql`):
 - `get_open_dealers()` (0010, autobedrijven met open ritten per ophaalplaats, alleen voor geverifieerde transporteurs)
 - `digital_cmr_enabled()` (0008, schakelaar; `false` = digitale CMR komt later)
 - `replace_shipment_photo(p_photo_id, p_storage_path, p_note, p_lat, p_lng)` (0008)
+- `get_feed_updates(p_limit, p_before_at, p_before_id)`, `get_feed_reminders()`, `get_feed_counts()`, `mark_feed_seen(p_seen_at)` (0014, feed per rol)
 - `verify_authorization(p_token)` (0006, publiek: QR-check afhaalmachtiging)
 
-Extra tabellen (Fase 4): `locations` (0005), `shipment_avisos` (0006). `shipment_notifications` (0007), `company_documents` (0011, alleen service role). Volledig API-contract Fase 4 en 5: zie `HANDOFF.md`.
+Extra tabellen (Fase 4): `locations` (0005), `shipment_avisos` (0006). `shipment_notifications` (0007), `company_documents` (0011, alleen service role), `feed_seen` (0014, alleen via de feed-RPC's). Volledig API-contract Fase 4 en 5: zie `HANDOFF.md`.
 
 ## 5. Storage Buckets & Padconventie (alle 4 private)
 - `shipment-photos`: `{shipment_id}/{phase}/{slot}_{uuid}.jpg`
@@ -110,6 +111,7 @@ Alle routes vereisen geldige Supabase-sessie (401 zonder sessie) en valideren in
 - `GET /api/documents/[id]/download`
   Controleert eigenaarschap/rol, retourneert 302 naar kortlevende Supabase signed URL (300s).
 - `GET|POST /api/company/verification`, `/api/admin/companies/**`, `GET /api/cron/company-documents`: bedrijfscontrole, zie `HANDOFF.md`.
+- `GET /api/feed`, `GET /api/feed/count`, `POST /api/feed/seen`: updates en herinneringen per rol, zie `HANDOFF.md`.
 - `POST /api/shipments/[id]/email`
   Body: `{ document_id, recipients: string[] }`
   Verstuurt PDF-bijlage via Resend met duidelijke MVP-disclaimer.
