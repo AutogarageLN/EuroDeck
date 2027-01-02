@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, X } from "lucide-react";
 import { formatLicensePlate } from "@/components/lib/format-plate";
+import { formatTripDates } from "@/components/lib/format-trip-dates";
 import {
   TRAILER_TYPE_LABELS,
   type LiveDriver,
@@ -69,6 +70,10 @@ export function DriverSlideOver({
   const occupiedSpots = Math.max(0, totalCapacity - driver.free_spots);
   const freePercent = Math.round((driver.free_spots / totalCapacity) * 100);
   const expiry = formatExpiry(driver.expires_at, nowMs);
+  const tripDatesLabel = formatTripDates(
+    driver.departure_date,
+    driver.arrival_date
+  );
 
   return (
     <div
@@ -133,6 +138,11 @@ export function DriverSlideOver({
                 {driver.destination_label || "Flexibele bestemming"}
               </span>
             </div>
+            {tripDatesLabel && (
+              <div className="mt-1.5 text-[12px] tabular-nums text-[var(--text-secondary)]">
+                {tripDatesLabel}
+              </div>
+            )}
           </div>
 
           {/* Visual Capacity Bar (Vrij / Bezet) */}
