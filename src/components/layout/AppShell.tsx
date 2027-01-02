@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Bell,
   ClipboardList,
   FileText,
   LogOut,
@@ -15,6 +16,7 @@ import {
   User,
 } from "lucide-react";
 import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
+import { FEED_SEEN_EVENT } from "@/components/lib/feed-events";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -30,9 +32,17 @@ interface NavItem {
 }
 
 const COMMON_NAV: NavItem[] = [
+  { href: "/feed", label: "Updates", icon: Bell },
   { href: "/shipments", label: "Ritten", icon: ClipboardList },
   { href: "/documents", label: "Documenten", icon: FileText },
 ];
+
+const FEED_COUNT_POLL_MS = 60_000;
+
+function formatBadgeCount(count: number): string | null {
+  if (count <= 0) return null;
+  return count > 99 ? "99+" : String(count);
+}
 
 function getNavForRole(role: UserRole | null): NavItem[] {
   if (role === "dealer") {
@@ -65,9 +75,34 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname?.startsWith("/reset-password");
   const isEdgeToEdge = pathname === "/map";
   const [isAdmin, setIsAdmin] = useState(false);
+  const [feedCount, setFeedCount] = useState(0);
   const [userRole, setUserRole] = useState<UserRole | null>(() =>
     supabaseReady ? null : "dealer"
   );
+
+  const loadFeedCount = useCallback(async () => {
+    if (isStandalone || !supabaseReady) {
+      setFeedCount(0);
+      return;
+    }
+    try {
+      const res = await fetch("/api/feed/count", { cache: "no-store" });
+      if (!res.ok) {
+        setFeedCount(0);
+        return;
+      }
+      const data = (await res.json()) as {
+        new_updates?: number;
+        reminders?: number;
+      };
+      const total =
+        Math.max(0, Number(data.new_updates ?? 0)) +
+        Math.max(0, Number(data.reminders ?? 0));
+      setFeedCount(Number.isFinite(total) ? total : 0);
+    } catch {
+      setFeedCount(0);
+    }
+  }, [isStandalone, supabaseReady]);
 
   useEffect(() => {
     if (isStandalone || !supabaseReady) {
@@ -129,8 +164,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!session) {
         setUserRole(null);
         setIsAdmin(false);
+        setFeedCount(0);
       } else {
         void loadSessionMeta();
+        void loadFeedCount();
       }
     });
 
@@ -138,10 +175,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, [isStandalone, supabaseReady]);
+  }, [isStandalone, supabaseReady, loadFeedCount]);
+
+  // Ververs feed-teller bij openen, terugkeer naar tabblad, elke 60s (zichtbaar) en direct na /api/feed/seen
+  useEffect(() => {
+    if (isStandalone || !supabaseReady) {
+      setFeedCount(0);
+      return;
+    }
+
+    void loadFeedCount();
+
+    const refreshIfVisible = () => {
+      if (document.visibilityState === "visible") {
+        void loadFeedCount();
+      }
+    };
+
+    const handleSeen = () => {
+      void loadFeedCount();
+    };
+
+    const interval = setInterval(refreshIfVisible, FEED_COUNT_POLL_MS);
+    window.addEventListener("focus", refreshIfVisible);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    window.addEventListener(FEED_SEEN_EVENT, handleSeen);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", refreshIfVisible);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+      window.removeEventListener(FEED_SEEN_EVENT, handleSeen);
+    };
+  }, [isStandalone, supabaseReady, loadFeedCount]);
 
   const navItems = getNavForRole(userRole);
   const homeHref = userRole ? ROLE_HOME[userRole] : "/map";
+  const feedBadge = formatBadgeCount(feedCount);
 
   const handleSignOut = async () => {
     const supabase = getSupabaseBrowserClient();
@@ -150,6 +220,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     setUserRole(null);
     setIsAdmin(false);
+    setFeedCount(0);
     // Volledige navigatie: anders blijven pagina's van dit account in de routercache staan.
     window.location.assign("/login");
   };
@@ -203,7 +274,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     }`}
                     strokeWidth={1.75}
                   />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
+                  {item.href === "/feed" && feedBadge && (
+                    <span
+                      aria-label={`${feedCount} ongelezen updates of herinneringen`}
+                      className="ml-auto inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[var(--accent-primary)] px-1.5 text-[10px] font-semibold tabular-nums text-white"
+                    >
+                      {feedBadge}
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -334,8 +413,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Mobiele navigatie"
       >
         <div
-          className={`grid px-1.5 py-1 ${
-            navItems.length === 4
+          className={`grid px-1 py-1 ${
+            navItems.length === 5
+              ? "grid-cols-5"
+              : navItems.length === 4
               ? "grid-cols-4"
               : navItems.length === 3
               ? "grid-cols-3"
@@ -351,14 +432,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[8px] text-[11px] font-medium transition-colors ${
+                className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-[8px] px-0.5 font-medium transition-colors ${
+                  navItems.length >= 5 ? "text-[10px]" : "text-[11px]"
+                } ${
                   active
                     ? "bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
                     : "text-[var(--text-secondary)]"
                 }`}
               >
-                <Icon className="h-4 w-4" strokeWidth={1.75} />
-                <span className="truncate">{item.label}</span>
+                <span className="relative inline-flex">
+                  <Icon className="h-4 w-4" strokeWidth={1.75} />
+                  {item.href === "/feed" && feedBadge && (
+                    <span
+                      aria-label={`${feedCount} ongelezen updates of herinneringen`}
+                      className="absolute -top-1.5 -right-2.5 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[var(--accent-primary)] px-1 text-[9px] font-semibold leading-none tabular-nums text-white"
+                    >
+                      {feedBadge}
+                    </span>
+                  )}
+                </span>
+                <span className="max-w-full truncate">{item.label}</span>
               </Link>
             );
           })}

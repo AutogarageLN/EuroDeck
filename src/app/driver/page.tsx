@@ -2,14 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Crosshair, Minus, Plus } from "lucide-react";
+import { ArrowRight, Calendar, Crosshair, Minus, Plus } from "lucide-react";
 import { VerificationBanner } from "@/components/auth/VerificationBanner";
+import {
+  DriverPlaceInput,
+  type DriverPlaceSelection,
+  type RememberLocationPayload,
+} from "@/components/driver/DriverPlaceInput";
 import { DEMO_ROUTE_SHIPMENTS } from "@/components/lib/demo-data";
 import {
   EUROPE_CITIES,
   haversineKm,
   reverseGeocodeCity,
 } from "@/components/lib/europe-cities";
+import { formatVisibleUntilNl } from "@/components/lib/format-trip-dates";
 import { notifyShipmentEvent } from "@/components/lib/notify-shipment";
 import {
   getMapboxToken,
@@ -23,7 +29,16 @@ import {
   type TrailerType,
 } from "@/components/lib/types";
 import { PwaInstallBanner } from "@/components/pwa/PwaInstallBanner";
-import { expiresAtFromHours, toEwktPoint } from "@/lib/validation";
+import {
+  geocodeAddress,
+  parseGeographyPoint,
+  roundForMap,
+} from "@/lib/locations/geocode";
+import {
+  availabilityExpiresAt,
+  toEwktPoint,
+  tripDatesSchema,
+} from "@/lib/validation";
 
 type DriverTab = "availability" | "open_shipments";
 type DurationHours = 12 | 24 | 48;
@@ -42,21 +57,34 @@ export default function DriverPage() {
 
   const [availabilityId, setAvailabilityId] = useState<string | null>(null);
   const [isActive, setIsActive] = useState<boolean>(true);
-  const [currentLabel, setCurrentLabel] = useState<string>(() =>
+  const [currentInputText, setCurrentInputText] = useState<string>(() =>
+    supabaseReady ? "" : "Eindhoven, NL"
+  );
+  const [currentMapLabel, setCurrentMapLabel] = useState<string>(() =>
     supabaseReady ? "" : "Eindhoven, NL"
   );
   const [currentCoords, setCurrentCoords] = useState<{
     lat: number;
     lng: number;
   } | null>(() => (supabaseReady ? null : { lat: 51.4416, lng: 5.4697 }));
+  const [currentRemember, setCurrentRemember] =
+    useState<RememberLocationPayload | null>(null);
 
-  const [destinationLabel, setDestinationLabel] = useState<string>(() =>
+  const [destinationInputText, setDestinationInputText] = useState<string>(() =>
+    supabaseReady ? "" : "Düsseldorf, DE"
+  );
+  const [destinationMapLabel, setDestinationMapLabel] = useState<string>(() =>
     supabaseReady ? "" : "Düsseldorf, DE"
   );
   const [destinationCoords, setDestinationCoords] = useState<{
     lat: number;
     lng: number;
   } | null>(() => (supabaseReady ? null : { lat: 51.2277, lng: 6.7735 }));
+  const [destinationRemember, setDestinationRemember] =
+    useState<RememberLocationPayload | null>(null);
+
+  const [departureDate, setDepartureDate] = useState<string>("");
+  const [arrivalDate, setArrivalDate] = useState<string>("");
 
   const [freeSpots, setFreeSpots] = useState<number>(() =>
     supabaseReady ? 1 : 2
@@ -141,28 +169,22 @@ export default function DriverPage() {
         setAvailabilityId(data.id);
         setIsActive(Boolean(data.is_active));
         const loadedLabel = data.current_label || "";
-        setCurrentLabel(loadedLabel);
-        if (loadedLabel) {
-          const cityPart = loadedLabel.split(",")[0].trim().toLowerCase();
-          const curMatch = EUROPE_CITIES.find(
-            (c) =>
-              c.label === loadedLabel || c.city.toLowerCase() === cityPart
-          );
-          if (curMatch) {
-            setCurrentCoords({ lat: curMatch.lat, lng: curMatch.lng });
-          }
-        }
+        setCurrentInputText(loadedLabel);
+        setCurrentMapLabel(loadedLabel);
+        setCurrentCoords(parseGeographyPoint(data.current_location));
+        setCurrentRemember(null);
+
         const loadedDest = data.destination_label || "";
-        setDestinationLabel(loadedDest);
-        if (loadedDest) {
-          const destPart = loadedDest.split(",")[0].trim().toLowerCase();
-          const destMatch = EUROPE_CITIES.find(
-            (c) =>
-              c.label === loadedDest || c.city.toLowerCase() === destPart
-          );
-          if (destMatch) {
-            setDestinationCoords({ lat: destMatch.lat, lng: destMatch.lng });
-          }
+        setDestinationInputText(loadedDest);
+        setDestinationMapLabel(loadedDest);
+        setDestinationCoords(parseGeographyPoint(data.destination_location));
+        setDestinationRemember(null);
+
+        // Datums van een afgelopen rit niet opnieuw op de kaart zetten.
+        const lastDate = data.arrival_date ?? data.departure_date;
+        if (lastDate && lastDate >= new Date().toLocaleDateString("sv-SE")) {
+          setDepartureDate(data.departure_date ?? "");
+          setArrivalDate(data.arrival_date ?? "");
         }
         setFreeSpots(data.free_spots ?? 1);
         setMaxWeightKg(data.max_weight_kg ?? 2400);
@@ -272,30 +294,39 @@ export default function DriverPage() {
     );
   }, [currentCoords, destinationCoords]);
 
-  const handleSelectCurrentCity = (label: string) => {
-    setCurrentLabel(label);
-    if (!label) {
-      setCurrentCoords(null);
-      return;
-    }
-    const match = EUROPE_CITIES.find((c) => c.label === label);
-    if (match) setCurrentCoords({ lat: match.lat, lng: match.lng });
+  const handleCurrentPlaceTextChange = (nextText: string) => {
+    setCurrentInputText(nextText);
+    setCurrentMapLabel("");
+    setCurrentCoords(null);
+    setCurrentRemember(null);
     setGpsNote(null);
   };
 
-  const handleSelectDestinationCity = (label: string) => {
-    setDestinationLabel(label);
-    if (!label) {
-      setDestinationCoords(null);
-      return;
-    }
-    const match = EUROPE_CITIES.find((c) => c.label === label);
-    if (match) setDestinationCoords({ lat: match.lat, lng: match.lng });
+  const handleSelectCurrentPlace = (sel: DriverPlaceSelection) => {
+    setCurrentInputText(sel.displayText);
+    setCurrentMapLabel(sel.mapLabel);
+    setCurrentCoords(sel.coords);
+    setCurrentRemember(sel.remember);
+    setGpsNote(null);
+  };
+
+  const handleDestinationPlaceTextChange = (nextText: string) => {
+    setDestinationInputText(nextText);
+    setDestinationMapLabel("");
+    setDestinationCoords(null);
+    setDestinationRemember(null);
+  };
+
+  const handleSelectDestinationPlace = (sel: DriverPlaceSelection) => {
+    setDestinationInputText(sel.displayText);
+    setDestinationMapLabel(sel.mapLabel);
+    setDestinationCoords(sel.coords);
+    setDestinationRemember(sel.remember);
   };
 
   const handleUseGps = () => {
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGpsNote("GPS niet beschikbaar. Selecteer handmatig een stad.");
+      setGpsNote("GPS niet beschikbaar. Typ handmatig een plaats of adres in.");
       return;
     }
     setGpsLoading(true);
@@ -306,19 +337,106 @@ export default function DriverPage() {
         const lng = pos.coords.longitude;
         setCurrentCoords({ lat, lng });
         const label = await reverseGeocodeCity(lat, lng, mapboxToken);
-        setCurrentLabel(label);
+        setCurrentInputText(label);
+        setCurrentMapLabel(label);
+        // GPS-punten worden niet in het adresboek onthouden
+        setCurrentRemember(null);
         setGpsNote(`Locatie bijgewerkt: ${label}`);
         setGpsLoading(false);
       },
       () => {
-        setGpsNote("Locatietoegang geweigerd. Kies handmatig een stad.");
+        setGpsNote(
+          "Locatietoegang geweigerd. Typ handmatig een plaats of adres in."
+        );
         setGpsLoading(false);
       },
       { enableHighAccuracy: true, timeout: 8000 }
     );
   };
 
-  const canSaveAvailability = Boolean(currentCoords && currentLabel.trim());
+  const canSaveAvailability = Boolean(
+    (currentCoords && currentMapLabel.trim()) ||
+      currentInputText.trim().length >= 2
+  );
+
+  // Pas na het laden berekenen: de pagina wordt vooraf gebouwd, met een andere klok en tijdzone.
+  const [previewExpiresAt, setPreviewExpiresAt] = useState<string | null>(null);
+  useEffect(() => {
+    setPreviewExpiresAt(
+      availabilityExpiresAt({
+        hours: durationHours,
+        departure_date: departureDate || null,
+        arrival_date: arrivalDate || null,
+      })
+    );
+  }, [durationHours, departureDate, arrivalDate]);
+
+  const resolveTypedPlace = async (
+    rawText: string,
+    /** Gekozen adresboekregel waarvan het kaartpunt nog niet gevonden was. */
+    picked: RememberLocationPayload | null
+  ): Promise<{
+    mapLabel: string;
+    coords: { lat: number; lng: number };
+    remember: RememberLocationPayload;
+  } | null> => {
+    const trimmed = rawText.trim();
+    if (!trimmed) return null;
+
+    if (mapboxToken) {
+      try {
+        const place = await geocodeAddress(picked ?? trimmed, mapboxToken);
+        if (place) {
+          return {
+            mapLabel: place.mapLabel,
+            coords: { lat: place.lat, lng: place.lng },
+            remember: picked ?? {
+              address: place.address,
+              ...(place.postal_code ? { postal_code: place.postal_code } : {}),
+              city: place.city,
+              country_code: place.country_code,
+            },
+          };
+        }
+      } catch {
+        // Fallback naar EUROPE_CITIES hieronder
+      }
+    }
+
+    // Alleen een exacte plaatsnaam: "ven" mag geen Eindhoven worden.
+    const q = (picked?.city ?? trimmed).toLowerCase();
+    const cityMatch = EUROPE_CITIES.find(
+      (c) =>
+        c.label.toLowerCase() === q ||
+        (c.city.toLowerCase() === q &&
+          (!picked || c.country === picked.country_code))
+    );
+    if (cityMatch) {
+      return {
+        mapLabel: `${cityMatch.city}, ${cityMatch.country}`,
+        coords: { lat: cityMatch.lat, lng: cityMatch.lng },
+        remember: picked ?? {
+          address: "",
+          city: cityMatch.city,
+          country_code: cityMatch.country,
+        },
+      };
+    }
+
+    return null;
+  };
+
+  const rememberInBackground = (item: RememberLocationPayload | null) => {
+    if (!item || !supabaseReady || isDemoMode) return;
+    fetch("/api/locations/remember", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(item),
+      keepalive: true,
+    }).catch(() => {
+      // Op de achtergrond; fout niet tonen
+    });
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -330,23 +448,103 @@ export default function DriverPage() {
       });
       return;
     }
-    if (!currentCoords || !currentLabel.trim()) {
+
+    const datesCheck = tripDatesSchema.safeParse({
+      departure_date: departureDate || undefined,
+      arrival_date: arrivalDate || undefined,
+    });
+    if (!datesCheck.success) {
       setFeedback({
         type: "error",
-        text: "Kies eerst een vertrekpunt via GPS of de stedenlijst.",
+        text:
+          datesCheck.error.issues[0]?.message ??
+          "Controleer de vertrek- en aankomstdatum.",
       });
       return;
     }
-    setSaving(true);
-    const nextExpires = expiresAtFromHours(durationHours);
 
+    if (!currentInputText.trim() && !currentMapLabel.trim()) {
+      setFeedback({
+        type: "error",
+        text: "Kies of typ eerst een vertrekpunt.",
+      });
+      return;
+    }
+
+    setSaving(true);
     try {
+      let resolvedCurrentLabel = currentMapLabel.trim();
+      let resolvedCurrentCoords = currentCoords;
+      let resolvedCurrentRemember = currentRemember;
+
+      if (!resolvedCurrentCoords || !resolvedCurrentLabel) {
+        const found = await resolveTypedPlace(
+          currentInputText,
+          currentRemember
+        );
+        if (!found) {
+          setFeedback({
+            type: "error",
+            text: "Dit adres is niet gevonden. Controleer de schrijfwijze.",
+          });
+          return;
+        }
+        resolvedCurrentLabel = found.mapLabel;
+        resolvedCurrentCoords = found.coords;
+        resolvedCurrentRemember = found.remember;
+        setCurrentMapLabel(found.mapLabel);
+        setCurrentCoords(found.coords);
+        setCurrentRemember(found.remember);
+      }
+
+      let resolvedDestLabel: string | null = null;
+      let resolvedDestCoords: { lat: number; lng: number } | null = null;
+      let resolvedDestRemember: RememberLocationPayload | null = null;
+
+      if (destinationInputText.trim()) {
+        if (destinationCoords && destinationMapLabel.trim()) {
+          resolvedDestLabel = destinationMapLabel.trim();
+          resolvedDestCoords = destinationCoords;
+          resolvedDestRemember = destinationRemember;
+        } else {
+          const foundDest = await resolveTypedPlace(
+            destinationInputText,
+            destinationRemember
+          );
+          if (!foundDest) {
+            setFeedback({
+              type: "error",
+              text: "Dit adres is niet gevonden. Controleer de schrijfwijze.",
+            });
+            return;
+          }
+          resolvedDestLabel = foundDest.mapLabel;
+          resolvedDestCoords = foundDest.coords;
+          resolvedDestRemember = foundDest.remember;
+          setDestinationMapLabel(foundDest.mapLabel);
+          setDestinationCoords(foundDest.coords);
+          setDestinationRemember(foundDest.remember);
+        }
+      }
+
+      // Privacy: rond het kaartpunt af op ~1 km en schrijf alleen "Plaats, CC" naar driver_availability
+      const roundedCurrent = roundForMap(resolvedCurrentCoords);
+      const roundedDest = resolvedDestCoords
+        ? roundForMap(resolvedDestCoords)
+        : null;
+
+      const nextExpires = availabilityExpiresAt({
+        hours: durationHours,
+        departure_date: departureDate || null,
+        arrival_date: arrivalDate || null,
+      });
+
       const supabase = getSupabaseBrowserClient();
       if (!supabase || isDemoMode) {
         setFeedback({
           type: "success",
           text: isActive
-            ? `Bijgewerkt op kaart: ${currentLabel} (${freeSpots} vrij, ${durationHours}u geldig).`
+            ? `Bijgewerkt op kaart: ${resolvedCurrentLabel} (${freeSpots} vrij, zichtbaar tot en met ${formatVisibleUntilNl(nextExpires)}).`
             : "Beschikbaarheid op pauze gezet.",
         });
         return;
@@ -360,12 +558,14 @@ export default function DriverPage() {
       const payload = {
         driver_id: user.id,
         is_demo: false,
-        current_label: currentLabel.trim(),
-        current_location: toEwktPoint(currentCoords.lat, currentCoords.lng),
-        destination_label: destinationLabel.trim() || null,
-        destination_location: destinationCoords
-          ? toEwktPoint(destinationCoords.lat, destinationCoords.lng)
+        current_label: resolvedCurrentLabel,
+        current_location: toEwktPoint(roundedCurrent.lat, roundedCurrent.lng),
+        destination_label: resolvedDestLabel,
+        destination_location: roundedDest
+          ? toEwktPoint(roundedDest.lat, roundedDest.lng)
           : null,
+        departure_date: departureDate || null,
+        arrival_date: arrivalDate || null,
         free_spots: freeSpots,
         max_weight_kg: maxWeightKg,
         trailer_type: trailerType,
@@ -392,10 +592,14 @@ export default function DriverPage() {
         if (data?.id) setAvailabilityId(data.id);
       }
 
+      // Onthoud gebruikte adressen op de achtergrond (niet voor GPS of openbare catalogus)
+      rememberInBackground(resolvedCurrentRemember);
+      rememberInBackground(resolvedDestRemember);
+
       setFeedback({
         type: "success",
         text: isActive
-          ? `Live bijgewerkt op kaart (${durationHours}u geldig).`
+          ? `Live bijgewerkt op kaart (zichtbaar tot en met ${formatVisibleUntilNl(nextExpires)}).`
           : "Pin verborgen van de kaart.",
       });
     } catch (err) {
@@ -538,7 +742,7 @@ export default function DriverPage() {
               </div>
               <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
                 {isActive
-                  ? `Zichtbaar voor handelaren (${durationHours}u)`
+                  ? `Zichtbaar voor autobedrijven${previewExpiresAt ? ` tot en met ${formatVisibleUntilNl(previewExpiresAt)}` : ""}`
                   : "Momenteel niet zichtbaar op de kaart"}
               </div>
             </div>
@@ -587,50 +791,83 @@ export default function DriverPage() {
               </p>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                  Vertrekpunt (van)
-                </label>
-                <select
-                  value={
-                    EUROPE_CITIES.some((c) => c.label === currentLabel)
-                      ? currentLabel
-                      : ""
-                  }
-                  onChange={(e) => handleSelectCurrentCity(e.target.value)}
-                  className="h-12 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                >
-                  <option value="">
-                    {currentLabel &&
-                    !EUROPE_CITIES.some((c) => c.label === currentLabel)
-                      ? currentLabel
-                      : "Kies een stad of gebruik GPS..."}
-                  </option>
-                  {EUROPE_CITIES.map((c) => (
-                    <option key={c.label} value={c.label}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div className="space-y-3">
+              <DriverPlaceInput
+                id="driver-origin"
+                label="Vertrekpunt (van)"
+                placeholder="Typ plaats, straat of kies uit adresboek..."
+                text={currentInputText}
+                mapboxToken={mapboxToken}
+                supabaseReady={supabaseReady && !isDemoMode}
+                actionSlot={
+                  <Link
+                    href="/profile#adresboek"
+                    className="text-[11px] font-medium text-[var(--accent-primary)] hover:underline"
+                  >
+                    Adresboek beheren
+                  </Link>
+                }
+                onTextChange={handleCurrentPlaceTextChange}
+                onSelect={handleSelectCurrentPlace}
+              />
 
-              <div>
-                <label className="mb-1 block text-[12px] text-[var(--text-secondary)]">
-                  Bestemming (naar)
-                </label>
-                <select
-                  value={destinationLabel}
-                  onChange={(e) => handleSelectDestinationCity(e.target.value)}
-                  className="h-12 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
-                >
-                  <option value="">Flexibel / geen vaste bestemming</option>
-                  {EUROPE_CITIES.map((c) => (
-                    <option key={c.label} value={c.label}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
+              <DriverPlaceInput
+                id="driver-destination"
+                label="Bestemming (naar, optioneel)"
+                placeholder="Flexibel / typ bestemming of kies uit adresboek..."
+                text={destinationInputText}
+                mapboxToken={mapboxToken}
+                supabaseReady={supabaseReady && !isDemoMode}
+                onTextChange={handleDestinationPlaceTextChange}
+                onSelect={handleSelectDestinationPlace}
+              />
+
+              {currentMapLabel && (
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Op de kaart zichtbaar als:{" "}
+                  <strong className="font-medium text-[var(--text-primary)]">
+                    {currentMapLabel}
+                    {destinationMapLabel ? ` → ${destinationMapLabel}` : ""}
+                  </strong>{" "}
+                  (straat en bedrijfsnaam blijven privé).
+                </p>
+              )}
+
+              {/* Optionele vertrek- en aankomstdatum (0013) */}
+              <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                <div>
+                  <label
+                    htmlFor="driver-departure-date"
+                    className="mb-1 flex items-center gap-1 text-[12px] text-[var(--text-secondary)]"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Vertrekdatum (optioneel)
+                  </label>
+                  <input
+                    id="driver-departure-date"
+                    type="date"
+                    value={departureDate}
+                    onChange={(e) => setDepartureDate(e.target.value)}
+                    className="h-12 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="driver-arrival-date"
+                    className="mb-1 flex items-center gap-1 text-[12px] text-[var(--text-secondary)]"
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    Aankomstdatum (optioneel)
+                  </label>
+                  <input
+                    id="driver-arrival-date"
+                    type="date"
+                    min={departureDate || undefined}
+                    value={arrivalDate}
+                    onChange={(e) => setArrivalDate(e.target.value)}
+                    className="h-12 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] tabular-nums text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"
+                  />
+                </div>
               </div>
             </div>
           </section>
@@ -784,6 +1021,10 @@ export default function DriverPage() {
                   </button>
                 ))}
               </div>
+              <p className="mt-1.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
+                {previewExpiresAt &&
+                  `Zichtbaar tot en met ${formatVisibleUntilNl(previewExpiresAt)}`}
+              </p>
             </div>
           </section>
 
@@ -794,7 +1035,8 @@ export default function DriverPage() {
               </p>
             ) : !canSaveAvailability ? (
               <p className="text-center text-[12px] text-[var(--text-secondary)]">
-                Kies eerst een vertrekpunt (GPS of stad) om op te slaan.
+                Kies of typ eerst een vertrekpunt (GPS, adres of plaats) om op te
+                slaan.
               </p>
             ) : null}
             <button

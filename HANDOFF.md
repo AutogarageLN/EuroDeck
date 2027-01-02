@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) — alle UI-taken (0 t/m 5, 7 t/m 28) afgerond** (taken 19 t/m 28 op branch `feat/ui-rollen`; alleen taak 6 `/privacy` + `/voorwaarden` wacht op tekst van Léon)
-- **Laatste update door:** Antigravity (Frontend Lead — Taken 25 t/m 28: bedrijfscontrole `/aanmelden/bewijs`, niet-goedgekeurd meldingen, `/admin` op `/api/admin/companies` en `/profile` hercontrole-waarschuwing)
-- **Actieve branches:** `main`, `feat/ui-fase6-deel4`, `feat/ui-rollen`
+- **Fase:** **Fase 6 (Livegang) — taken 0 t/m 5, 7 t/m 28, 30 t/m 33 en 40 t/m 43 afgerond** (taken 30–33 & 40–43 op branch `feat/ui-adresboek-modellen`; taak 44 op `feat/ui-homepage`; taak 6 kan gebouwd worden, de teksten staan in `docs/`)
+- **Laatste update door:** Antigravity (Frontend Lead — Taken 30–33 adresboek/vrije adresinvoer/ritdatums + Taken 40–43 modellenlijst & kentekencheck)
+- **Actieve branches:** `main`, `feat/ui-homepage`, `feat/ui-adresboek-modellen`
 
 ---
 
@@ -135,7 +135,16 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 - [x] **2. Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen beperkt tot `isSupabaseConfigured() === false`: `/map` start leeg en toont `"Geen chauffeurs in dit gebied"` bij 0 resultaten + foutmelding bij fout; `/shipments`, `/shipments/[id]`, `/documents`, `/driver` en `/profile` tonen nette foutmeldingen (`"Rit niet gevonden"` op onbekende rit); `/shipments/new` stuurt zonder sessie direct naar `/login?next=/shipments/new`.
 - [x] **3. `/admin`** (`src/app/admin/page.tsx` + conditionele menulink in `AppShell.tsx`) en **4. notificaties** (`src/components/lib/notify-shipment.ts`) + `auth_id_note` op `/verify/[token]`.
 - [x] **5. Foto vervangen (`replace_shipment_photo`)** in `SixPhotoChecklist.tsx`: knop `"Opnieuw maken"` bij gevulde verplichte slots (uploadt eerst naar nieuw `photoPath(...)`, roept daarna `replace_shipment_photo` aan); verborgen zodra de status verder is of een CMR-handtekening voor die fase is gezet; fouttekst `locked` → `"Foto staat vast: de CMR is al ondertekend."`.
-- [ ] **6. Privacyverklaring en voorwaarden**: pagina's `/privacy` en `/voorwaarden`, links op `/login`. Tekst komt van Léon.
+- [ ] **6. Privacyverklaring en voorwaarden** (Antigravity, branch `feat/ui-juridisch`; teksten staan klaar sinds 02-01): pagina's `/voorwaarden` en `/privacy`.
+  - **Tekst:** neem `docs/VOORWAARDEN.md` en `docs/PRIVACY.md` letterlijk over, met dezelfde nummering. Wijzig geen woorden. Zie je een fout, meld die hier.
+  - **Datum:** `[datum van publicatie]` staat in beide teksten één keer. Zet die als één constante in de code en vul op de dag van livegang de echte datum in. De pagina's gaan niet live met de lege plek erin.
+  - **Openbaar:** beide pagina's werken zonder inloggen. Zet ze dus niet in `PROTECTED_PAGE_PREFIXES`. Toon ze zonder app-menu, net als `/login` (`AppShell.tsx`), met een link terug naar `/`.
+  - **Leesbaar:** één `h1`, artikelen als `h2` met een anker (`#artikel-5`), tabellen schuiven op een telefoon binnen hun eigen kader. De tekst staat in de HTML en werkt zonder JavaScript.
+  - **Bewaren:** knop `"Afdrukken of opslaan als pdf"` (`window.print()`) en een printstijl met zwarte tekst op wit, zonder menu en knoppen.
+  - **Links** op `/login` en onder beide aanmeldformulieren. De links op de homepage staan al in PR 19. De bedrijfsgegevens staan in `src/lib/company.ts` (`COMPANY`); maak geen tweede bestand.
+  - **Akkoord bij aanmelden** (`RoleSignupForm.tsx`): verplicht vinkje, standaard uit: `"Ik ga namens mijn bedrijf akkoord met de algemene voorwaarden."`, met een link die in een nieuw tabblad opent. Daaronder, zonder vinkje: `"In de privacyverklaring lees je hoe wij met gegevens omgaan."` Geef bij `signUp` in `options.data` ook `terms_version: "1"` mee, naast `signupMetadata(...)`. Dan is later te zien welke versie is geaccepteerd; het tijdstip is de aanmaakdatum van het account.
+  - **Klaar als:** beide pagina's kloppen op 1440 px en 390 px, in donker en licht, met en zonder sessie, en typecheck, lint, tests en build slagen.
+  - **Nog nodig vóór livegang, niet voor het bouwen:** EuroDeck als handelsnaam van LN Capital B.V. ingeschreven bij de KVK (Léon). Automatisch verwijderen van ritten, locaties en bedrijfsbewijs staat al live (`0015`).
 - [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 
 **Extra punten uit de controle van taak 0–1 (Claude, 30-12).** De nummering hierboven blijft gelijk. Afgerond op `feat/ui-fase6-deel2`:
@@ -213,14 +222,11 @@ Verzoek Léon: kiezen uit merk → model → hoofduitvoering en dan gewicht en m
 - Bron: open voertuiggegevens met CC0-licentie, commercieel gebruik mag. Volgens de bijsluiter mag een toepassing **niet vermelden dat gegevens van de RDW komen**. Noem de bron dus niet bij deze lijst.
 - Bijwerken (bijv. twee keer per jaar): `node scripts/fetch-vehicle-catalog.mjs /tmp/voertuigen` en daarna `node scripts/build-vehicle-catalog.mjs /tmp/voertuigen`. Nieuw model: naam toevoegen in `scripts/vehicle-models.mjs`.
 
-Taken Antigravity (nummers 30 t/m 39 zijn voor het adresboek):
-- [ ] **40. `/shipments/new`: keuzelijsten Merk → Model → Uitvoering**, doorzoekbaar, bij **elk** kentekenland en ook zonder kenteken. Merk en Model blijven vrij in te typen voor wat niet in de lijst staat (lege lijst = gewoon tekstveld, geen foutmelding). Nieuw merk leegt model en uitvoering; nieuw model leegt de uitvoering.
-  - Bij kiezen van een uitvoering: vul `weight_kg`, `length_mm`, `width_mm` en `height_mm`; laat een veld leeg bij `null`. Alle velden blijven aanpasbaar. Toon eronder: *"Standaardwaarden voor deze uitvoering. Controleer ze en pas ze zo nodig aan."*
-  - Overschrijf geen waarden die uit de kentekencheck komen of die de gebruiker zelf heeft aangepast, tenzij de gebruiker daarna opnieuw een uitvoering kiest.
-  - `rdw_verified` blijft `false` bij invullen via de lijst. `model` op de rit blijft de modelnaam, bijv. `"Golf"`.
-- [ ] **41. `/shipments/new`: NL-kenteken automatisch opzoeken** zodra er 6 tekens staan (`normalizePlate`, 400 ms wachten, oude aanvraag afbreken). De knop blijft voor opnieuw proberen. Bij `{ found: false }` en bij een buitenlands kenteken verwijzen naar de keuzelijst in plaats van *"Vul gegevens handmatig in"*.
-- [ ] **42. Uitleg bovenaan `/shipments/new` aanpassen:** *"Vul een Nederlands kenteken in of kies merk, model en uitvoering. Gewicht en maten vullen we dan in."*
-- [ ] **43. Teksten op `/shipments/new` en `/shipments/[id]`:** noem de RDW nergens meer op het scherm (zie de bijsluiter hierboven). `"RDW check"` → `"Kentekencheck"`, `"RDW geverifieerd"` → `"Kenteken gecontroleerd"`, `"Nederland (NL) — RDW"` → `"Nederland (NL)"`. Pas ook de meldingen aan (`"RDW gevonden"`, `"RDW niet bereikbaar"`, `"RDW-lookup"`), bijv. `"Kenteken gevonden"` en `"Kentekencheck niet bereikbaar"`. Veldnamen als `rdw_verified` en de route `/api/rdw` blijven gelijk.
+Taken Antigravity (afgerond op `feat/ui-adresboek-modellen`):
+- [x] **40. `/shipments/new`: keuzelijsten Merk → Model → Uitvoering** (`VehicleCatalogFields.tsx`, `GET /api/vehicles/catalog`): doorzoekbaar voor elk kentekenland én zonder kenteken, merk en model vrij in te typen (stille terugval op leeg tekstveld), nieuw merk wist model+uitvoering, nieuw model wist uitvoering. Kiezen van een uitvoering vult `weight_kg`, `length_mm`, `width_mm` en `height_mm` (leeg bij `null`), houdt `rdw_verified = false` en `model` = modelnaam, overschrijft nooit kentekencheck- of handmatige waarden tenzij opnieuw gekozen, en toont *"Standaardwaarden voor deze uitvoering. Controleer ze en pas ze zo nodig aan."*
+- [x] **41. `/shipments/new`: NL-kenteken automatisch opzoeken** zodra er 6 tekens staan (`normalizePlate`, 400 ms debounce, `AbortController` breekt eerdere aanvraag af). Knop **"Kentekencheck"** blijft voor opnieuw proberen; bij `{ found: false }` en buitenlandse kentekens wordt verwezen naar de merk/model/uitvoering-keuzelijst.
+- [x] **42. Uitleg bovenaan `/shipments/new` aangepast:** *"Vul een Nederlands kenteken in of kies merk, model en uitvoering. Gewicht en maten vullen we dan in."*
+- [x] **43. Geen RDW meer op het scherm** op `/shipments/new` en `/shipments/[id]`: `"Kentekencheck"`, `"Kenteken gecontroleerd"`, `"Nederland (NL)"`, `"Kenteken gevonden"`, `"Kentekencheck niet bereikbaar"`. Veldnamen (`rdw_verified`) en route `/api/rdw` ongewijzigd.
 
 #### Controle van `feat/ui-rollen` (Claude, 30-12)
 Taken 19 t/m 28 gecontroleerd en akkoord. Doorlopen in een browser tegen een lokale Supabase (Auth, PostgREST, Storage, migraties 0001 t/m 0011): aanmelden, e-mail bevestigen, bewijs uploaden en vervangen, afwijzen, goedkeuren, intrekken, kaart en menu per rol. Hersteld:
@@ -244,14 +250,11 @@ Verzoek Léon: een transporteur typt zijn vertrekpunt vrij in, laadt zelf een ad
 - **`@/lib/locations/geocode`** (browser): `searchPlaces(tekst, token, signal)`, `geocodeAddress(adres of tekst, token)`, `roundForMap(punt)`, `parseGeographyPoint(kolomwaarde)`.
 - **`@/lib/validation`**: `tripDatesSchema`, `availabilityExpiresAt({ hours, departure_date, arrival_date })`.
 
-Taken Antigravity (op een nieuwe branch vanaf `main`; 0012 en 0013 staan live, dus alles kan meteen gebruikt worden):
-- [ ] **30. `/driver`: vertrekpunt en bestemming vrij intypbaar.** Vervang beide `<select>`-lijsten door een tekstveld met suggesties: eerst `GET /api/locations?q=` (leeg veld = laatst gebruikte adressen), daaronder `searchPlaces` (debounce ±250 ms, vorige aanvraag afbreken). Een getypte tekst zonder keuze bij opslaan oplossen met `geocodeAddress`; niets gevonden = `"Dit adres is niet gevonden. Controleer de schrijfwijze."`. Zonder Mapbox-token of bij een fout: `EUROPE_CITIES` als suggesties.
-  - Een adresboekregel met `lat: null` bij de keuze oplossen met `geocodeAddress(regel, token)`. Sla dat punt niet op in het adresboek (voorwaarden Mapbox).
-  - **Privacy:** `current_label` en `destination_label` staan op de kaart voor autobedrijven. Schrijf daar **alleen** `mapLabel` (`"Venlo, NL"`) in, nooit straat of bedrijfsnaam, en gebruik voor getypte en gekozen adressen `roundForMap(punt)` als locatie. Anders ziet het ene autobedrijf bij welk ander autobedrijf een transporteur laadt. Het volledige adres blijft alleen in het formulier en het adresboek.
-  - Herladen: haal het punt uit `parseGeographyPoint(data.current_location)` en `destination_location` in plaats van de naam in `EUROPE_CITIES` te zoeken. Nu verdwijnt het punt van elke plaats buiten die lijst.
-- [ ] **31. Adressen onthouden.** Na geslaagd opslaan op `/driver` voor vertrekpunt en bestemming `POST /api/locations/remember` (op de achtergrond, fout niet tonen). Niet voor een GPS-punt en niet voor een catalogusregel (`is_own: false`).
-- [ ] **32. Adresboek-scherm** (`/profile` of `/adresboek`, link bij het vertrekpunt; een nieuwe pagina ook toevoegen aan `PROTECTED_PAGE_PREFIXES`): lijst uit `/api/locations/own` met zoekveld, toevoegen (`POST /api/locations/import` met één regel), wijzigen, verwijderen met bevestiging, en `"Adressen inladen"`. Inladen: bestand kiezen → `parseAddressFile` → voorbeeld met aantal, overgeslagen regels met regelnummer en bij `countryAssumed > 0` de vraag welk land geldt → `"Toevoegen"`. Link `"Voorbeeldbestand downloaden"` met `ADDRESS_TEMPLATE_CSV`.
-- [ ] **33. Vertrek- en aankomstdatum.** Twee losse, optionele `<input type="date">` op `/driver`, gecontroleerd met `tripDatesSchema`, leeg = `null` in `driver_availability`. Vervang `expiresAtFromHours(...)` door `availabilityExpiresAt(...)`, zodat een rit van volgende week niet na 24 uur van de kaart verdwijnt, en toon `"Zichtbaar tot en met ..."`. Toon de datums op `/map` in de lijst en in `DriverSlideOver` (`"Vertrek 5 jan · Aankomst 7 jan"`), alleen als ze zijn ingevuld.
+Taken Antigravity (afgerond op `feat/ui-adresboek-modellen`, vanaf `main`):
+- [x] **30. `/driver`: vertrekpunt en bestemming vrij intypbaar** (`DriverPlaceInput.tsx`): eerst `GET /api/locations?q=` (leeg veld = laatst gebruikte eigen adressen), daaronder `searchPlaces` (250 ms debounce + `AbortController`), fallback `EUROPE_CITIES` zonder Mapbox-token of bij fout. Getypte tekst zonder keuze opgelost met `geocodeAddress` (fout: *"Dit adres is niet gevonden. Controleer de schrijfwijze."*). Adresboekregel zonder eigen `lat`/`lng` opgelost bij keuze zonder terugschrijven. Privacy: alleen `mapLabel` (`"Venlo, NL"`) + `roundForMap(punt)` opgeslagen in `driver_availability`. Herladen via `parseGeographyPoint(...)`.
+- [x] **31. Adressen onthouden:** na geslaagd opslaan op `/driver` stuurt de pagina op de achtergrond `POST /api/locations/remember` (`keepalive: true`, fout genegeerd) voor vertrekpunt en bestemming — niet voor GPS-punten, niet voor openbare catalogusregels (`is_own: false`) en niet voor ongewijzigde herladen labels.
+- [x] **32. Adresboek-scherm** (`AddressBookSection.tsx` op `/profile#adresboek`, met directe link *"Adresboek beheren"* bij het vertrekpunt op `/driver`): lijst uit `GET /api/locations/own` met zoekveld, enkel adres toevoegen (`POST /api/locations/import`), inline wijzigen (`PATCH /api/locations/[id]`), verwijderen met 2-staps bevestiging (`DELETE /api/locations/[id]`), en *"Adressen inladen"* (`.xlsx`/`.csv` via `parseAddressFile` met voorbeeld, overgeslagen regels met regelnummer, landkeuze bij `countryAssumed > 0` en *"Voorbeeldbestand downloaden"* met `ADDRESS_TEMPLATE_CSV`).
+- [x] **33. Vertrek- en aankomstdatum:** twee losse optionele `<input type="date">` op `/driver` gevalideerd met `tripDatesSchema` (leeg = `null`), vervaltijd via `availabilityExpiresAt(...)` met weergave *"Zichtbaar tot en met ..."*. Datums getoond op `/map` in de lijst en in `DriverSlideOver.tsx` (`"Vertrek 5 jan · Aankomst 7 jan"` via `formatTripDates`, alleen wanneer ingevuld).
 
 #### Homepage (Claude, 30-12)
 Teksten en indeling goedgekeurd door Léon op 30-12.
@@ -275,11 +278,19 @@ Verzoek Léon: een feed waar een autobedrijf updates van transporteurs ziet en a
 
 Beide rollen zien ook de uitslag van de bedrijfscontrole. Een autobedrijf ziet nooit iets van een ander autobedrijf. Een transporteur ziet bij nieuwe ritten alleen wat ook in `get_open_shipments` en op de kaart staat.
 
-Taken Antigravity (nieuwe branch vanaf `main`; `0014` staat live, dus alles kan meteen gebruikt worden):
-- [ ] **45. Pagina `/feed`** (staat al in `PROTECTED_PAGE_PREFIXES`). Bovenaan `"Herinneringen"` (`is_late` in de waarschuwingskleur met `"Te laat"`), daaronder `"Updates"` per dag gegroepeerd (`"Vandaag"`, `"Gisteren"`, datum) met icoon per `type`, `title`, `body`, tijd en een stip bij `is_new`. Hele regel klikbaar als `href` gevuld is. `"Meer laden"` zolang `next_cursor` gevuld is. Leeg: `"Nog geen berichten. Updates over je ritten verschijnen hier vanzelf."`. Bij een fout een melding met `"Opnieuw proberen"`. Geen nepberichten.
-  - Na het tonen van de eerste pagina `POST /api/feed/seen` met `updates[0].at` (niet bij een lege lijst). Laat de stippen staan tot de pagina opnieuw geopend wordt.
-  - Ververs bij terugkeer naar het tabblad en elke 60 seconden zolang het zichtbaar is.
-- [ ] **46. Menu-item `"Updates"`** (bel-icoon) in `AppShell.tsx` voor beide rollen, zijbalk en mobiel, met `new_updates + reminders` uit `/api/feed/count` als bolletje (boven 99: `"99+"`, bij 0 of een fout geen bolletje). Zelfde verversing als taak 45 en direct na `/api/feed/seen`.
+Taken Antigravity (afgerond op `feat/ui-feed`, vanaf `main`):
+- [x] **45. Pagina `/feed`** (`src/app/feed/page.tsx`): bovenaan `"Herinneringen"` (`is_late` in waarschuwingskleur met `"Te laat"`), daaronder `"Updates"` per dag gegroepeerd (`"Vandaag"`, `"Gisteren"`, datum) met icoon per `type`, kant-en-klare `title`/`body`, tijd en stip bij `is_new`. Hele regel klikbaar bij `href`, `"Meer laden"` zolang `next_cursor` gevuld is, lege staat *"Nog geen berichten. Updates over je ritten verschijnen hier vanzelf."*, foutmelding met *"Opnieuw proberen"*. Roept na de eerste pagina `POST /api/feed/seen` met `updates[0].at` aan (niet bij een lege lijst), houdt de stippen zichtbaar tijdens het paginabezoek, en ververst bij terugkeer naar het tabblad en elke 60 seconden zolang zichtbaar.
+- [x] **46. Menu-item `"Updates"`** (bel-icoon `Bell`) in `AppShell.tsx` voor beide rollen (zijbalk en mobiele bottom-nav), met `new_updates + reminders` uit `GET /api/feed/count` als bolletje (`"99+"` boven 99, geen bolletje bij 0 of fout). Ververst bij terugkeer naar het tabblad, elke 60 seconden zolang zichtbaar, én direct na `POST /api/feed/seen` via `eurodeck:feed-seen`.
+
+Controle door Claude (02-01): akkoord. Doorlopen in een browser als beide rollen en als niet-goedgekeurd account, tegen een lokale Supabase. Hersteld: `"Te laat"` stond ook bij `"Je staat niet meer op de kaart"`. Open, niet dringend:
+- [ ] **47. Mobiel menu, transporteur:** met vijf items past `"Chauffeur-app"` niet meer (375 px breed). Gebruik daar een korter label, bijv. `"Chauffeur"`.
+
+#### Controle van `feat/ui-adresboek-modellen` (Claude, 02-01)
+Taken 30 t/m 33 en 40 t/m 43 doorlopen in een browser tegen een lokale database (Mapbox en de kentekencheck nagebootst) en akkoord. Hersteld:
+- **`/driver`:** laadicoon bleef draaien na een keuze; een getypt deel van een naam ("ven") kon stil Eindhoven worden; een adresboekregel zonder kaartpunt wordt bij opslaan opnieuw op adres gezocht; datums van een afgelopen rit worden niet opnieuw ingevuld; de tekst "Zichtbaar tot en met" wordt pas in de browser berekend (pagina is vooraf gebouwd).
+- **`/shipments/new`:** ander merk of model wist nu ook gewicht en maten die van de vorige uitvoering kwamen; een lopende kentekencheck stopt als kenteken of land wijzigt; de merkenlijst toont alle merken in plaats van de eerste 40.
+- **Adresboek:** link springt naar het blok; alle landen uit de import zijn te kiezen; meer dan 1.000 adressen doorzoekbaar; hetzelfde bestand opnieuw kiezen werkt.
+- **`/shipments/[id]`:** "RDW geverifieerd" is nu "Kenteken gecontroleerd".
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
@@ -329,3 +340,12 @@ Taken Antigravity (nieuwe branch vanaf `main`; `0014` staat live, dus alles kan 
   1. Log in op `http://localhost:3030/login` met je Supabase-account om alle schermen (`/map`, `/shipments`, `/documents`, `/driver`, `/profile`) in zowel Donker als Licht thema door te klikken.
   2. Verifieer testtransporteur in Supabase SQL Editor: `update profiles set is_verified = true where email = '...';`
   3. Controleer `.nl` / `.eu` domein en verifieer `RESEND_FROM_EMAIL` domein in Resend.
+
+#### Oude gegevens automatisch verwijderen (Claude, 02-01)
+Nodig voor de bewaartermijnen in de privacyverklaring. Geen UI-werk. `0015` staat live sinds 02-01, met akkoord van Léon op de termijnen. Verwijderen is definitief.
+
+- **Migratie `0015_retention.sql`** (alleen service role): `expired_shipment_ids(p_limit)`, `expired_shipment_files(p_ids)`, `delete_expired_shipments(p_ids)`, `purge_expired_availability()` en de tabel `retention_holds`.
+- **`GET /api/cron/retention`** (elke nacht, `vercel.json`, met `CRON_SECRET`) → `{ availability, shipments }`. Zonder `0015` geeft de route `500` en verwijdert hij niets.
+- **Termijnen:** beschikbaarheid 28 dagen na verlopen, rit met match 3 jaar na aflevering of annulering, rit zonder match 1 jaar na de laatste wijziging. Lopende ritten (`matched`, `loaded`) blijven altijd staan.
+- **Geschil:** een regel in `retention_holds` (`shipment_id`, `reason`) houdt een rit vast.
+- **Nog niet gebouwd:** accounts verwijderen (2 jaar niet ingelogd, of 3 maanden na opzeggen). Dat kan pas als de app weet wie een abonnement heeft. Een opgezegd account moet tot die tijd met de hand worden verwijderd.
