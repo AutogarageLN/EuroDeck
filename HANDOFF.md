@@ -144,7 +144,7 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
   - **Links** op `/login` en onder beide aanmeldformulieren. De links op de homepage staan al in PR 19. De bedrijfsgegevens staan in `src/lib/company.ts` (`COMPANY`); maak geen tweede bestand.
   - **Akkoord bij aanmelden** (`RoleSignupForm.tsx`): verplicht vinkje, standaard uit: `"Ik ga namens mijn bedrijf akkoord met de algemene voorwaarden."`, met een link die in een nieuw tabblad opent. Daaronder, zonder vinkje: `"In de privacyverklaring lees je hoe wij met gegevens omgaan."` Geef bij `signUp` in `options.data` ook `terms_version: "1"` mee, naast `signupMetadata(...)`. Dan is later te zien welke versie is geaccepteerd; het tijdstip is de aanmaakdatum van het account.
   - **Klaar als:** beide pagina's kloppen op 1440 px en 390 px, in donker en licht, met en zonder sessie, en typecheck, lint, tests en build slagen.
-  - **Nog nodig vóór livegang, niet voor het bouwen:** EuroDeck als handelsnaam van LN Capital B.V. ingeschreven bij de KVK (Léon), en automatisch verwijderen volgens de bewaartermijnen in artikel 9 van `docs/PRIVACY.md` (Claude; nu wordt alleen het bedrijfsbewijs automatisch verwijderd).
+  - **Nog nodig vóór livegang, niet voor het bouwen:** EuroDeck als handelsnaam van LN Capital B.V. ingeschreven bij de KVK (Léon). Automatisch verwijderen van ritten, locaties en bedrijfsbewijs staat al live (`0015`).
 - [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 
 **Extra punten uit de controle van taak 0–1 (Claude, 30-12).** De nummering hierboven blijft gelijk. Afgerond op `feat/ui-fase6-deel2`:
