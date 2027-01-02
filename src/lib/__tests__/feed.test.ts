@@ -37,6 +37,7 @@ describe("feedteksten", () => {
     expect(toFeedReminder(reminder({ is_late: true }), "transporter").title).toBe("Deze auto had al opgehaald moeten zijn");
     expect(toFeedReminder(reminder({ is_late: true }), "dealer").title).toBe("Trans X heeft de auto nog niet geladen");
     expect(toFeedReminder(reminder({ type: "offers_waiting", due_at: null, data: { ...ride, count: 2, price_eur: 250 } }), "dealer").title).toBe("2 biedingen wachten op je keuze");
+    expect(toFeedReminder(reminder({ type: "availability_expired", is_late: true, shipment_id: null, data: {} }), "transporter")).toMatchObject({ is_late: false, href: "/driver" });
   });
 });
 

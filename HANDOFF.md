@@ -274,11 +274,12 @@ Verzoek Léon: een feed waar een autobedrijf updates van transporteurs ziet en a
 
 Beide rollen zien ook de uitslag van de bedrijfscontrole. Een autobedrijf ziet nooit iets van een ander autobedrijf. Een transporteur ziet bij nieuwe ritten alleen wat ook in `get_open_shipments` en op de kaart staat.
 
-Taken Antigravity (nieuwe branch vanaf `main`; `0014` staat live, dus alles kan meteen gebruikt worden):
-- [ ] **45. Pagina `/feed`** (staat al in `PROTECTED_PAGE_PREFIXES`). Bovenaan `"Herinneringen"` (`is_late` in de waarschuwingskleur met `"Te laat"`), daaronder `"Updates"` per dag gegroepeerd (`"Vandaag"`, `"Gisteren"`, datum) met icoon per `type`, `title`, `body`, tijd en een stip bij `is_new`. Hele regel klikbaar als `href` gevuld is. `"Meer laden"` zolang `next_cursor` gevuld is. Leeg: `"Nog geen berichten. Updates over je ritten verschijnen hier vanzelf."`. Bij een fout een melding met `"Opnieuw proberen"`. Geen nepberichten.
-  - Na het tonen van de eerste pagina `POST /api/feed/seen` met `updates[0].at` (niet bij een lege lijst). Laat de stippen staan tot de pagina opnieuw geopend wordt.
-  - Ververs bij terugkeer naar het tabblad en elke 60 seconden zolang het zichtbaar is.
-- [ ] **46. Menu-item `"Updates"`** (bel-icoon) in `AppShell.tsx` voor beide rollen, zijbalk en mobiel, met `new_updates + reminders` uit `/api/feed/count` als bolletje (boven 99: `"99+"`, bij 0 of een fout geen bolletje). Zelfde verversing als taak 45 en direct na `/api/feed/seen`.
+Taken Antigravity (afgerond op `feat/ui-feed`, vanaf `main`):
+- [x] **45. Pagina `/feed`** (`src/app/feed/page.tsx`): bovenaan `"Herinneringen"` (`is_late` in waarschuwingskleur met `"Te laat"`), daaronder `"Updates"` per dag gegroepeerd (`"Vandaag"`, `"Gisteren"`, datum) met icoon per `type`, kant-en-klare `title`/`body`, tijd en stip bij `is_new`. Hele regel klikbaar bij `href`, `"Meer laden"` zolang `next_cursor` gevuld is, lege staat *"Nog geen berichten. Updates over je ritten verschijnen hier vanzelf."*, foutmelding met *"Opnieuw proberen"*. Roept na de eerste pagina `POST /api/feed/seen` met `updates[0].at` aan (niet bij een lege lijst), houdt de stippen zichtbaar tijdens het paginabezoek, en ververst bij terugkeer naar het tabblad en elke 60 seconden zolang zichtbaar.
+- [x] **46. Menu-item `"Updates"`** (bel-icoon `Bell`) in `AppShell.tsx` voor beide rollen (zijbalk en mobiele bottom-nav), met `new_updates + reminders` uit `GET /api/feed/count` als bolletje (`"99+"` boven 99, geen bolletje bij 0 of fout). Ververst bij terugkeer naar het tabblad, elke 60 seconden zolang zichtbaar, én direct na `POST /api/feed/seen` via `eurodeck:feed-seen`.
+
+Controle door Claude (02-01): akkoord. Doorlopen in een browser als beide rollen en als niet-goedgekeurd account, tegen een lokale Supabase. Hersteld: `"Te laat"` stond ook bij `"Je staat niet meer op de kaart"`. Open, niet dringend:
+- [ ] **47. Mobiel menu, transporteur:** met vijf items past `"Chauffeur-app"` niet meer (375 px breed). Gebruik daar een korter label, bijv. `"Chauffeur"`.
 
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
