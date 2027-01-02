@@ -258,6 +258,28 @@ Teksten en indeling goedgekeurd door Léon op 30-12.
 - [ ] **44. Openbare homepage op `/`** (Antigravity, branch `feat/ui-homepage`): teksten, bouwpunten en controlelijst staan in `docs/HOMEPAGE.md`. Bouwen kan nu. **Nog niet mergen** tot de bedrijfsgegevens van LN Capital er zijn en `/voorwaarden` en `/privacy` bestaan (taak 6).
 - Open bij Léon: adres, KVK-, btw-nummer en e-mailadres van LN Capital, de opzegtermijn, en wat er na een jaarabonnement gebeurt.
 
+#### Feed met updates en herinneringen (Claude, 02-01)
+Verzoek Léon: een feed waar een autobedrijf updates van transporteurs ziet en andersom, met herinneringen. Besluit Léon (02-01): alleen automatische berichten, bedrijven plaatsen zelf niets. Backend is klaar en getest op een lokale PostgreSQL 16 + PostGIS; `0014` staat live, maar de routes zijn nog niet ingelogd op de live site getest.
+
+- **Migratie `0014_feed.sql`:** de feed wordt bij het openen berekend uit bestaande gegevens, dus hij is meteen gevuld en een herinnering verdwijnt vanzelf als het werk gedaan is. Geen triggers op ritten. RPC's: `get_feed_updates(p_limit, p_before_at, p_before_id)`, `get_feed_reminders()`, `get_feed_counts()`, `mark_feed_seen(p_seen_at)`. Gebruik in de UI de routes hieronder.
+- **`GET /api/feed?limit=30&cursor=`** → `{ updates: FeedItem[], reminders: FeedReminder[], next_cursor: string|null }`. Updates nieuwste eerst, laatste 30 dagen. Herinneringen alleen zonder `cursor`.
+- **`GET /api/feed/count`** → `{ new_updates, reminders }`.
+- **`POST /api/feed/seen`** body `{ seen_at }` (= `at` van het nieuwste bericht op het scherm, ongewijzigd) → `{ ok: true }`.
+- Types `FeedItem` en `FeedReminder` in `src/types/database.ts`. `title`, `body` en `href` zijn kant-en-klaar; `href` kan `null` zijn. Stel in de UI geen eigen teksten samen.
+
+| | Autobedrijf | Transporteur |
+|---|---|---|
+| Updates | rit aangenomen, geladen, afgeleverd, bod ontvangen, transporteur met vrije plekken, ophalen aangemeld | nieuwe rit (7 dagen), bod geaccepteerd of niet gekozen, rit geannuleerd, machtiging klaar of ingetrokken, ophalen aangemeld |
+| Herinneringen | biedingen wachten, geen transporteur bij naderend ophaalmoment, machtiging maken, te laat geladen of afgeleverd | binnenkort of te laat ophalen of afleveren, machtiging ontbreekt (24 uur vooraf), ophalen aanmelden, niet meer op de kaart |
+
+Beide rollen zien ook de uitslag van de bedrijfscontrole. Een autobedrijf ziet nooit iets van een ander autobedrijf. Een transporteur ziet bij nieuwe ritten alleen wat ook in `get_open_shipments` en op de kaart staat.
+
+Taken Antigravity (nieuwe branch vanaf `main`; `0014` staat live, dus alles kan meteen gebruikt worden):
+- [ ] **45. Pagina `/feed`** (staat al in `PROTECTED_PAGE_PREFIXES`). Bovenaan `"Herinneringen"` (`is_late` in de waarschuwingskleur met `"Te laat"`), daaronder `"Updates"` per dag gegroepeerd (`"Vandaag"`, `"Gisteren"`, datum) met icoon per `type`, `title`, `body`, tijd en een stip bij `is_new`. Hele regel klikbaar als `href` gevuld is. `"Meer laden"` zolang `next_cursor` gevuld is. Leeg: `"Nog geen berichten. Updates over je ritten verschijnen hier vanzelf."`. Bij een fout een melding met `"Opnieuw proberen"`. Geen nepberichten.
+  - Na het tonen van de eerste pagina `POST /api/feed/seen` met `updates[0].at` (niet bij een lege lijst). Laat de stippen staan tot de pagina opnieuw geopend wordt.
+  - Ververs bij terugkeer naar het tabblad en elke 60 seconden zolang het zichtbaar is.
+- [ ] **46. Menu-item `"Updates"`** (bel-icoon) in `AppShell.tsx` voor beide rollen, zijbalk en mobiel, met `new_updates + reminders` uit `/api/feed/count` als bolletje (boven 99: `"99+"`, bij 0 of een fout geen bolletje). Zelfde verversing als taak 45 en direct na `/api/feed/seen`.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
@@ -270,6 +292,7 @@ Teksten en indeling goedgekeurd door Léon op 30-12.
 8. [x] `0010_open_dealer_map.sql` staat live (30-12). Verifieer nooit een autobedrijf dat zich als transporteur aanmeldt: een geverifieerd account ziet bedrijfsnaam en ophaalplaats van open ritten.
 9. [x] `0011` en `CRON_SECRET` staan live (30-12). Wijzig eigen bedrijfsnamen in `/profile` vóór `0011` live gaat; daarna vraagt dat een nieuwe goedkeuring.
 10. [x] `0012_address_book.sql` en `0013_availability_dates.sql` staan live (30-12).
+11. [x] `0014_feed.sql` staat live (02-01).
 
 ---
 
