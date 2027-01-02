@@ -158,8 +158,7 @@ export default function VoorwaardenPage() {
         <ul className={UL_CLASS}>
           <li>
             <strong className="font-semibold">Autobedrijf:</strong> een bedrijf
-            dat via EuroDeck een auto laat vervoeren. In de app heet dit een
-            handelaar.
+            dat via EuroDeck een auto laat vervoeren.
           </li>
           <li>
             <strong className="font-semibold">Transporteur:</strong> een bedrijf

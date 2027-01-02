@@ -28,7 +28,7 @@ export function LegalDocumentLayout({
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] print:bg-white print:text-black">
       {/* Top navigatiebalk — verborgen bij afdrukken */}
-      <header className="sticky top-0 z-20 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] print:hidden">
+      <header className="z-20 md:sticky md:top-0 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)] print:hidden">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-4">
             <Link

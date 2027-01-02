@@ -1,6 +1,6 @@
 # Algemene voorwaarden EuroDeck
 
-Versie 1, geldig vanaf **[datum van publicatie]**
+Versie 1, geldig vanaf **2 januari 2027**
 
 EuroDeck brengt autobedrijven en transporteurs bij elkaar voor het vervoer van auto’s. Het vervoer spreken zij onderling af. In deze voorwaarden staat wat je van EuroDeck mag verwachten en wat wij van jou verwachten.
 
@@ -21,7 +21,7 @@ EuroDeck brengt autobedrijven en transporteurs bij elkaar voor het vervoer van a
 
 ## 2. Begrippen
 
-- **Autobedrijf:** een bedrijf dat via EuroDeck een auto laat vervoeren. In de app heet dit een handelaar.
+- **Autobedrijf:** een bedrijf dat via EuroDeck een auto laat vervoeren.
 - **Transporteur:** een bedrijf dat via EuroDeck vervoer aanbiedt of uitvoert, met zijn chauffeurs.
 - **Gebruiker:** ieder bedrijf met een account, en iedereen die namens dat bedrijf inlogt.
 - **Abonnement:** de overeenkomst waarmee een bedrijf EuroDeck tegen betaling gebruikt.

@@ -1,6 +1,6 @@
 # Privacyverklaring EuroDeck
 
-Versie 1, geldig vanaf **[datum van publicatie]**
+Versie 1, geldig vanaf **2 januari 2027**
 
 EuroDeck gebruikt persoonsgegevens om autobedrijven en transporteurs ritten te laten afspreken en uitvoeren. Wij verkopen geen gegevens, tonen geen advertenties en volgen je niet op andere websites.
 
