@@ -332,7 +332,7 @@ Taken 30 t/m 33 en 40 t/m 43 doorlopen in een browser tegen een lokale database 
   3. Controleer `.nl` / `.eu` domein en verifieer `RESEND_FROM_EMAIL` domein in Resend.
 
 #### Oude gegevens automatisch verwijderen (Claude, 02-01)
-Nodig voor de bewaartermijnen in de privacyverklaring. Geen UI-werk. **`0015` is nog niet live gedraaid** en mag pas na akkoord van Léon: verwijderen is definitief.
+Nodig voor de bewaartermijnen in de privacyverklaring. Geen UI-werk. `0015` staat live sinds 02-01, met akkoord van Léon op de termijnen. Verwijderen is definitief.
 
 - **Migratie `0015_retention.sql`** (alleen service role): `expired_shipment_ids(p_limit)`, `expired_shipment_files(p_ids)`, `delete_expired_shipments(p_ids)`, `purge_expired_availability()` en de tabel `retention_holds`.
 - **`GET /api/cron/retention`** (elke nacht, `vercel.json`, met `CRON_SECRET`) → `{ availability, shipments }`. Zonder `0015` geeft de route `500` en verwijdert hij niets.
