@@ -12,6 +12,7 @@ import {
 import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
 import { EuropePreviewSvg } from "@/components/home/EuropePreviewSvg";
 import { HomepageThemeToggle } from "@/components/home/HomepageThemeToggle";
+import { COMPANY } from "@/lib/company";
 import {
   ROLE_HOME,
   SIGNUP_PATHS,
@@ -105,6 +106,11 @@ const FAQS = [
     answer:
       "Het autobedrijf en de transporteur sluiten samen de vervoersovereenkomst. EuroDeck is daarbij geen partij. Controleer dus zelf of een transporteur goed verzekerd is.",
   },
+  {
+    question: "Hoe zeg ik op?",
+    answer:
+      "Per e-mail, met een opzegtermijn van één maand. Een jaarabonnement loopt eerst een jaar en is daarna per maand opzegbaar.",
+  },
 ];
 
 export default async function HomePage() {
@@ -135,7 +141,7 @@ export default async function HomePage() {
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Header / Menu */}
       <header className="sticky top-0 z-30 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-6">
           <Link href="/" aria-label="EuroDeck">
             <EuroDeckLogo />
           </Link>
@@ -171,10 +177,13 @@ export default async function HomePage() {
           </nav>
 
           <div className="flex items-center gap-2">
-            <HomepageThemeToggle />
+            {/* Op heel smalle telefoons weg, anders past de kop niet. */}
+            <div className="hidden min-[380px]:block">
+              <HomepageThemeToggle />
+            </div>
             <a
               href="#prijzen"
-              className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] whitespace-nowrap"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-[8px] bg-[var(--accent-primary)] px-3 text-[13px] sm:px-4 font-semibold text-white transition-colors hover:bg-[var(--accent-hover)] whitespace-nowrap"
             >
               {SUBSCRIPTION_TRIAL_DAYS} dagen gratis proberen
             </a>
@@ -512,8 +521,15 @@ export default async function HomePage() {
       <footer className="bg-[var(--bg-surface)]">
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-4 text-[13px] text-[var(--text-secondary)]">
           <p>
-            EuroDeck is een handelsnaam van LN Capital B.V. · [adres] · KVK
-            [nummer] · btw [nummer] · [e-mailadres]
+            EuroDeck is een handelsnaam van {COMPANY.legal_name} ·{" "}
+            {COMPANY.street}, {COMPANY.postal_code} {COMPANY.city} · KVK{" "}
+            {COMPANY.kvk_number} · btw {COMPANY.vat_number} ·{" "}
+            <a
+              href={`mailto:${COMPANY.email}`}
+              className="underline-offset-2 hover:text-[var(--text-primary)] hover:underline"
+            >
+              {COMPANY.email}
+            </a>
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <Link

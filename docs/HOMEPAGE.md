@@ -48,14 +48,14 @@ Zo werkt het · Prijzen · Vragen · Inloggen · knop **30 dagen gratis proberen
 - **Wie kan zich aanmelden?** Alleen bedrijven die auto's laten vervoeren of zelf vervoeren. Bij het aanmelden vragen wij een bewijs, zoals een KVK-uittreksel of een vergelijkbaar document uit je eigen land.
 - **Wat zien anderen van mijn ritten?** Andere autobedrijven zien niets. Gecontroleerde transporteurs zien je bedrijfsnaam, de auto, de prijs, de tijden en de plaatsen van ophalen en afleveren. Het adres en de contactgegevens ziet alleen de gekozen transporteur.
 - **Wie is verantwoordelijk voor het vervoer?** Het autobedrijf en de transporteur sluiten samen de vervoersovereenkomst. EuroDeck is daarbij geen partij. Controleer dus zelf of een transporteur goed verzekerd is.
-- **Hoe zeg ik op?** `[opzegtermijn en wat er na een jaarabonnement gebeurt]` (laat deze vraag weg zolang het antwoord ontbreekt)
+- **Hoe zeg ik op?** Per e-mail, met een opzegtermijn van één maand. Een jaarabonnement loopt eerst een jaar en is daarna per maand opzegbaar.
 
 ### 7. Afsluiting
 - **Kop:** Probeer EuroDeck 30 dagen gratis
 - **Knoppen:** Ik ben autobedrijf · Ik ben transporteur
 
 ### 8. Onderaan de pagina
-EuroDeck is een handelsnaam van LN Capital B.V. · `[adres]` · KVK `[nummer]` · btw `[nummer]` · `[e-mailadres]`
+EuroDeck is een handelsnaam van LN Capital B.V. · De Kromme Nol 3, 4261 AN Wijk en Aalburg · KVK 92256562 · btw NL865959390B01 · info@lntrading.nl (uit `COMPANY` in `src/lib/company.ts`)
 
 Algemene voorwaarden · Privacyverklaring · Inloggen
 
@@ -83,5 +83,5 @@ Branch `feat/ui-homepage` vanaf `main`.
 
 ## Pas mergen naar `main` als
 Een merge naar `main` staat meteen live. Laat de PR open tot:
-- [ ] de bedrijfsgegevens in blok 8 bekend zijn (Léon);
+- [x] de bedrijfsgegevens in blok 8 bekend zijn (ingevuld in `src/lib/company.ts`);
 - [ ] `/voorwaarden` en `/privacy` bestaan met goedgekeurde tekst (taak 6).
