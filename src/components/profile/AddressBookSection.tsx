@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookMarked,
   Check,
@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { isSupabaseConfigured } from "@/components/lib/supabase-browser";
 import {
+  ADDRESS_COUNTRY_CODES,
   ADDRESS_IMPORT_ACCEPT,
   ADDRESS_TEMPLATE_CSV,
   AddressImportError,
@@ -22,21 +23,12 @@ import {
 } from "@/lib/locations/import-file";
 import type { AddressBookEntry } from "@/types/database";
 
+const FIRST_COUNTRIES = ["NL", "DE", "BE", "FR"];
+const countryNames = new Intl.DisplayNames(["nl"], { type: "region" });
 const COUNTRY_OPTIONS = [
-  { code: "NL", label: "Nederland (NL)" },
-  { code: "DE", label: "Duitsland (DE)" },
-  { code: "BE", label: "België (BE)" },
-  { code: "FR", label: "Frankrijk (FR)" },
-  { code: "PL", label: "Polen (PL)" },
-  { code: "LU", label: "Luxemburg (LU)" },
-  { code: "IT", label: "Italië (IT)" },
-  { code: "AT", label: "Oostenrijk (AT)" },
-  { code: "CH", label: "Zwitserland (CH)" },
-  { code: "ES", label: "Spanje (ES)" },
-  { code: "DK", label: "Denemarken (DK)" },
-  { code: "SE", label: "Zweden (SE)" },
-  { code: "CZ", label: "Tsjechië (CZ)" },
-];
+  ...FIRST_COUNTRIES,
+  ...ADDRESS_COUNTRY_CODES.filter((c) => !FIRST_COUNTRIES.includes(c)),
+].map((code) => ({ code, label: `${countryNames.of(code) ?? code} (${code})` }));
 
 interface EntryFormState {
   name: string;
@@ -100,23 +92,33 @@ export function AddressBookSection() {
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch("/api/locations/own?limit=1000&offset=0", {
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        const body = (await res.json().catch(() => null)) as {
-          error?: string;
-        } | null;
-        throw new Error(
-          body?.error ?? "Kon adresboek niet laden. Probeer het opnieuw."
+      // Maximaal 1000 per keer; het zoekveld moet ook de rest kunnen vinden.
+      const all: AddressBookEntry[] = [];
+      let count = 0;
+      do {
+        const res = await fetch(
+          `/api/locations/own?limit=1000&offset=${all.length}`,
+          { cache: "no-store" }
         );
-      }
-      const data = (await res.json()) as {
-        entries?: AddressBookEntry[];
-        total?: number;
-      };
-      setEntries(data.entries ?? []);
-      setTotal(data.total ?? data.entries?.length ?? 0);
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          throw new Error(
+            body?.error ?? "Kon adresboek niet laden. Probeer het opnieuw."
+          );
+        }
+        const data = (await res.json()) as {
+          entries?: AddressBookEntry[];
+          total?: number;
+        };
+        const page = data.entries ?? [];
+        all.push(...page);
+        count = data.total ?? all.length;
+        if (page.length === 0) break;
+      } while (all.length < count);
+      setEntries(all);
+      setTotal(count);
     } catch (err) {
       setLoadError(
         err instanceof Error
@@ -131,6 +133,14 @@ export function AddressBookSection() {
   useEffect(() => {
     void loadEntries();
   }, [loadEntries]);
+
+  // Het blok verschijnt pas na het laden van het profiel; de browser is dan al klaar met #adresboek.
+  const sectionRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (window.location.hash === "#adresboek") {
+      sectionRef.current?.scrollIntoView();
+    }
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -306,6 +316,8 @@ export function AddressBookSection() {
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0] ?? null;
+    // Anders doet hetzelfde bestand opnieuw kiezen (na een correctie) niets.
+    e.target.value = "";
     setImportFile(file);
     if (!file) {
       setImportPreview(null);
@@ -378,6 +390,7 @@ export function AddressBookSection() {
 
   return (
     <section
+      ref={sectionRef}
       id="adresboek"
       className="mt-6 scroll-mt-6 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
     >
@@ -393,8 +406,8 @@ export function AddressBookSection() {
             </span>
           </div>
           <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-            Uw privé-adressen verschijnen bovenaan in de zoekvelden op de
-            chauffeur-app en bij nieuwe ritten.
+            Alleen u ziet deze adressen. Ze staan bovenaan als u een adres
+            zoekt.
           </p>
         </div>
 
@@ -760,7 +773,7 @@ export function AddressBookSection() {
         <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-6 text-center text-[12px] text-[var(--text-secondary)]">
           {search.trim()
             ? "Geen adressen gevonden voor deze zoekopdracht."
-            : "Uw adresboek is nog leeg. Voeg adressen toe, laad een Excel/CSV in, of gebruik de chauffeur-app (adressen worden automatisch onthouden)."}
+            : "Uw adresboek is nog leeg. Voeg een adres toe of laad een lijst in uit Excel of CSV."}
         </div>
       ) : (
         <ul className="divide-y divide-[var(--border-subtle)] rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)]">

@@ -1208,7 +1208,7 @@ export default function ShipmentDetailPage() {
               )}
               {shipment.rdw_verified && (
                 <span className="text-[11px] font-medium text-[var(--status-available)]">
-                  RDW geverifieerd
+                  Kenteken gecontroleerd
                 </span>
               )}
             </div>

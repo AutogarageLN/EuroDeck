@@ -274,6 +274,13 @@ Taken Antigravity (nieuwe branch vanaf `main`; `0014` staat live, dus alles kan 
   - Ververs bij terugkeer naar het tabblad en elke 60 seconden zolang het zichtbaar is.
 - [ ] **46. Menu-item `"Updates"`** (bel-icoon) in `AppShell.tsx` voor beide rollen, zijbalk en mobiel, met `new_updates + reminders` uit `/api/feed/count` als bolletje (boven 99: `"99+"`, bij 0 of een fout geen bolletje). Zelfde verversing als taak 45 en direct na `/api/feed/seen`.
 
+#### Controle van `feat/ui-adresboek-modellen` (Claude, 02-01)
+Taken 30 t/m 33 en 40 t/m 43 doorlopen in een browser tegen een lokale database (Mapbox en de kentekencheck nagebootst) en akkoord. Hersteld:
+- **`/driver`:** laadicoon bleef draaien na een keuze; een getypt deel van een naam ("ven") kon stil Eindhoven worden; een adresboekregel zonder kaartpunt wordt bij opslaan opnieuw op adres gezocht; datums van een afgelopen rit worden niet opnieuw ingevuld; de tekst "Zichtbaar tot en met" wordt pas in de browser berekend (pagina is vooraf gebouwd).
+- **`/shipments/new`:** ander merk of model wist nu ook gewicht en maten die van de vorige uitvoering kwamen; een lopende kentekencheck stopt als kenteken of land wijzigt; de merkenlijst toont alle merken in plaats van de eerste 40.
+- **Adresboek:** link springt naar het blok; alle landen uit de import zijn te kiezen; meer dan 1.000 adressen doorzoekbaar; hetzelfde bestand opnieuw kiezen werkt.
+- **`/shipments/[id]`:** "RDW geverifieerd" is nu "Kenteken gecontroleerd".
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.

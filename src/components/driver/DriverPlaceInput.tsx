@@ -63,7 +63,6 @@ export function DriverPlaceInput({
   const [mapboxFailed, setMapboxFailed] = useState(false);
 
   const boxRef = useRef<HTMLDivElement | null>(null);
-  const skipNextFetchRef = useRef(false);
 
   useEffect(() => {
     const onPointerDown = (e: MouseEvent) => {
@@ -78,10 +77,6 @@ export function DriverPlaceInput({
   // Suggesties ophalen: eerst GET /api/locations?q=, daaronder searchPlaces (debounce 250ms, abort vorige)
   useEffect(() => {
     if (!open) return;
-    if (skipNextFetchRef.current) {
-      skipNextFetchRef.current = false;
-      return;
-    }
 
     const q = text.trim();
     const controller = new AbortController();
@@ -151,6 +146,9 @@ export function DriverPlaceInput({
     return () => {
       clearTimeout(timer);
       controller.abort();
+      // Een afgebroken aanvraag zet deze zelf niet meer uit.
+      setLoadingBook(false);
+      setLoadingPlaces(false);
     };
   }, [open, text, mapboxToken, supabaseReady]);
 
@@ -167,7 +165,6 @@ export function DriverPlaceInput({
   }, [mapboxToken, mapboxFailed, text]);
 
   const handlePickLocation = async (loc: LocationSearchResult) => {
-    skipNextFetchRef.current = true;
     setOpen(false);
 
     const mapLabel = `${loc.city}, ${loc.country_code}`;
@@ -244,7 +241,6 @@ export function DriverPlaceInput({
   };
 
   const handlePickPlace = (place: GeocodedPlace) => {
-    skipNextFetchRef.current = true;
     setOpen(false);
     onSelect({
       displayText: place.label,
@@ -260,7 +256,6 @@ export function DriverPlaceInput({
   };
 
   const handlePickFallbackCity = (city: (typeof EUROPE_CITIES)[number]) => {
-    skipNextFetchRef.current = true;
     setOpen(false);
     onSelect({
       displayText: city.label,

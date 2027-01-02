@@ -156,6 +156,7 @@ function NewShipmentFormContent() {
     null
   );
   const [catalogApplied, setCatalogApplied] = useState(false);
+  const appliedVersionRef = useRef<CatalogVersion | null>(null);
   const plateAbortRef = useRef<AbortController | null>(null);
   const lastAutoPlateRef = useRef<string>("");
 
@@ -226,12 +227,18 @@ function NewShipmentFormContent() {
     };
   }, []);
 
+  /** Een lopende kentekencheck hoort bij het vorige kenteken of land. */
+  const cancelPlateLookup = () => {
+    plateAbortRef.current?.abort();
+    lastAutoPlateRef.current = "";
+    setRdwLoading(false);
+    setRdwVerified(false);
+  };
+
   const handleCountryChange = (cc: string) => {
     setVehicleCountry(cc);
+    cancelPlateLookup();
     if (cc !== "NL") {
-      plateAbortRef.current?.abort();
-      lastAutoPlateRef.current = "";
-      setRdwVerified(false);
       setRdwNotice({
         type: "fallback",
         text: `Import (${cc}): kies hieronder merk, model en uitvoering om gewicht en maten in te vullen.`,
@@ -240,6 +247,21 @@ function NewShipmentFormContent() {
       setRdwNotice(null);
     }
   };
+
+  /** Uitvoering loslaten en de waarden wissen die daarvan kwamen en niet zijn aangepast. */
+  const clearCatalogVersion = useCallback(() => {
+    const applied = appliedVersionRef.current;
+    appliedVersionRef.current = null;
+    setSelectedVersionId(null);
+    setCatalogApplied(false);
+    if (!applied) return;
+    const clearIfSame = (value: number | null) => (prev: string) =>
+      value != null && prev === String(value) ? "" : prev;
+    setWeightKg(clearIfSame(applied.weight_kg));
+    setLengthMm(clearIfSame(applied.length_mm));
+    setWidthMm(clearIfSame(applied.width_mm));
+    setHeightMm(clearIfSame(applied.height_mm));
+  }, []);
 
   const runPlateLookup = useCallback(
     async (cleaned: string, country: string) => {
@@ -277,8 +299,7 @@ function NewShipmentFormContent() {
         if (data.found) {
           if (data.make) setMake(data.make);
           if (data.model) setModel(data.model);
-          setSelectedVersionId(null);
-          setCatalogApplied(false);
+          clearCatalogVersion();
           const resolvedWeight = data.mass_ready_kg ?? data.kerb_weight_kg;
           if (resolvedWeight) setWeightKg(String(resolvedWeight));
           if (data.length_mm) setLengthMm(String(data.length_mm));
@@ -322,7 +343,7 @@ function NewShipmentFormContent() {
         }
       }
     },
-    []
+    [clearCatalogVersion]
   );
 
   // NL-kenteken automatisch opzoeken zodra er 6 tekens staan (400 ms debounce, oude aanvraag afbreken)
@@ -362,25 +383,21 @@ function NewShipmentFormContent() {
     setMake(nextMake);
     if (nextMake !== make) {
       setModel("");
-      setSelectedVersionId(null);
-      setCatalogApplied(false);
+      clearCatalogVersion();
     }
   };
 
   const handleCatalogModelChange = (nextModel: string) => {
     setModel(nextModel);
-    if (nextModel !== model) {
-      setSelectedVersionId(null);
-      setCatalogApplied(false);
-    }
+    if (nextModel !== model) clearCatalogVersion();
   };
 
   const handleCatalogVersionSelect = (version: CatalogVersion | null) => {
     if (!version) {
-      setSelectedVersionId(null);
-      setCatalogApplied(false);
+      clearCatalogVersion();
       return;
     }
+    appliedVersionRef.current = version;
     setSelectedVersionId(version.id);
     setCatalogApplied(true);
     // rdw_verified blijft false bij invullen via de modellenlijst
@@ -701,7 +718,8 @@ function NewShipmentFormContent() {
                 value={licensePlate}
                 onChange={(e) => {
                   setLicensePlate(e.target.value.toUpperCase());
-                  setRdwVerified(false);
+                  cancelPlateLookup();
+                  if (vehicleCountry === "NL") setRdwNotice(null);
                 }}
                 placeholder={vehicleCountry === "NL" ? "P-482-KD" : "D-AB-1234"}
                 className="h-10 w-full rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 text-[13px] font-semibold tabular-nums uppercase text-[var(--text-primary)] focus:border-[var(--accent-primary)] focus:outline-none"

@@ -180,8 +180,12 @@ export default function DriverPage() {
         setDestinationCoords(parseGeographyPoint(data.destination_location));
         setDestinationRemember(null);
 
-        setDepartureDate(data.departure_date ?? "");
-        setArrivalDate(data.arrival_date ?? "");
+        // Datums van een afgelopen rit niet opnieuw op de kaart zetten.
+        const lastDate = data.arrival_date ?? data.departure_date;
+        if (lastDate && lastDate >= new Date().toLocaleDateString("sv-SE")) {
+          setDepartureDate(data.departure_date ?? "");
+          setArrivalDate(data.arrival_date ?? "");
+        }
         setFreeSpots(data.free_spots ?? 1);
         setMaxWeightKg(data.max_weight_kg ?? 2400);
         setTrailerType((data.trailer_type as TrailerType) ?? "single_deck");
@@ -355,18 +359,22 @@ export default function DriverPage() {
       currentInputText.trim().length >= 2
   );
 
-  const previewExpiresAt = useMemo(
-    () =>
+  // Pas na het laden berekenen: de pagina wordt vooraf gebouwd, met een andere klok en tijdzone.
+  const [previewExpiresAt, setPreviewExpiresAt] = useState<string | null>(null);
+  useEffect(() => {
+    setPreviewExpiresAt(
       availabilityExpiresAt({
         hours: durationHours,
         departure_date: departureDate || null,
         arrival_date: arrivalDate || null,
-      }),
-    [durationHours, departureDate, arrivalDate]
-  );
+      })
+    );
+  }, [durationHours, departureDate, arrivalDate]);
 
   const resolveTypedPlace = async (
-    rawText: string
+    rawText: string,
+    /** Gekozen adresboekregel waarvan het kaartpunt nog niet gevonden was. */
+    picked: RememberLocationPayload | null
   ): Promise<{
     mapLabel: string;
     coords: { lat: number; lng: number };
@@ -377,12 +385,12 @@ export default function DriverPage() {
 
     if (mapboxToken) {
       try {
-        const place = await geocodeAddress(trimmed, mapboxToken);
+        const place = await geocodeAddress(picked ?? trimmed, mapboxToken);
         if (place) {
           return {
             mapLabel: place.mapLabel,
             coords: { lat: place.lat, lng: place.lng },
-            remember: {
+            remember: picked ?? {
               address: place.address,
               ...(place.postal_code ? { postal_code: place.postal_code } : {}),
               city: place.city,
@@ -395,18 +403,19 @@ export default function DriverPage() {
       }
     }
 
-    const q = trimmed.toLowerCase();
+    // Alleen een exacte plaatsnaam: "ven" mag geen Eindhoven worden.
+    const q = (picked?.city ?? trimmed).toLowerCase();
     const cityMatch = EUROPE_CITIES.find(
       (c) =>
         c.label.toLowerCase() === q ||
-        c.city.toLowerCase() === q ||
-        c.label.toLowerCase().includes(q)
+        (c.city.toLowerCase() === q &&
+          (!picked || c.country === picked.country_code))
     );
     if (cityMatch) {
       return {
         mapLabel: `${cityMatch.city}, ${cityMatch.country}`,
         coords: { lat: cityMatch.lat, lng: cityMatch.lng },
-        remember: {
+        remember: picked ?? {
           address: "",
           city: cityMatch.city,
           country_code: cityMatch.country,
@@ -469,7 +478,10 @@ export default function DriverPage() {
       let resolvedCurrentRemember = currentRemember;
 
       if (!resolvedCurrentCoords || !resolvedCurrentLabel) {
-        const found = await resolveTypedPlace(currentInputText);
+        const found = await resolveTypedPlace(
+          currentInputText,
+          currentRemember
+        );
         if (!found) {
           setFeedback({
             type: "error",
@@ -495,7 +507,10 @@ export default function DriverPage() {
           resolvedDestCoords = destinationCoords;
           resolvedDestRemember = destinationRemember;
         } else {
-          const foundDest = await resolveTypedPlace(destinationInputText);
+          const foundDest = await resolveTypedPlace(
+            destinationInputText,
+            destinationRemember
+          );
           if (!foundDest) {
             setFeedback({
               type: "error",
@@ -727,7 +742,7 @@ export default function DriverPage() {
               </div>
               <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
                 {isActive
-                  ? `Zichtbaar voor autobedrijven · tot en met ${formatVisibleUntilNl(previewExpiresAt)}`
+                  ? `Zichtbaar voor autobedrijven${previewExpiresAt ? ` tot en met ${formatVisibleUntilNl(previewExpiresAt)}` : ""}`
                   : "Momenteel niet zichtbaar op de kaart"}
               </div>
             </div>
@@ -1007,7 +1022,8 @@ export default function DriverPage() {
                 ))}
               </div>
               <p className="mt-1.5 text-[11px] tabular-nums text-[var(--text-secondary)]">
-                Zichtbaar tot en met {formatVisibleUntilNl(previewExpiresAt)}
+                {previewExpiresAt &&
+                  `Zichtbaar tot en met ${formatVisibleUntilNl(previewExpiresAt)}`}
               </p>
             </div>
           </section>

@@ -13,9 +13,10 @@ interface VehicleCatalogFieldsProps {
   onSelectVersion: (version: CatalogVersion | null) => void;
 }
 
-function filterMatches(options: string[], query: string, limit = 40): string[] {
+function filterMatches(options: string[], query: string): string[] {
   const q = query.trim().toLowerCase();
-  if (!q) return options.slice(0, limit);
+  // Leeg of al gekozen: de hele lijst, zodat je ook iets anders kunt kiezen.
+  if (!q || options.some((o) => o.toLowerCase() === q)) return options;
   const starts: string[] = [];
   const contains: string[] = [];
   for (const opt of options) {
@@ -23,7 +24,7 @@ function filterMatches(options: string[], query: string, limit = 40): string[] {
     if (lower.startsWith(q)) starts.push(opt);
     else if (lower.includes(q)) contains.push(opt);
   }
-  return [...starts, ...contains].slice(0, limit);
+  return [...starts, ...contains];
 }
 
 export function VehicleCatalogFields({
