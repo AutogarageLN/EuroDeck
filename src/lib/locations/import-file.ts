@@ -45,7 +45,7 @@ const FIELD_BY_HEADER = new Map(
   (Object.entries(HEADERS) as [Field, string[]][]).flatMap(([field, names]) => names.map((n) => [n, field] as const)),
 );
 
-const COUNTRY_CODES =
+export const ADDRESS_COUNTRY_CODES =
   "AL AD AT BE BA BG BY CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MC MD ME MK MT NL NO PL PT RO RS SE SI SK SM TR UA XK".split(" ");
 
 /** Landnamen in NL/DE/EN/FR en in de eigen taal → landcode. */
@@ -53,9 +53,9 @@ const COUNTRY_BY_NAME = (() => {
   const map = new Map<string, string>();
   for (const locale of ["nl", "de", "en", "fr"]) {
     const names = new Intl.DisplayNames([locale], { type: "region" });
-    for (const code of COUNTRY_CODES) map.set(slug(names.of(code) ?? code), code);
+    for (const code of ADDRESS_COUNTRY_CODES) map.set(slug(names.of(code) ?? code), code);
   }
-  for (const code of COUNTRY_CODES) map.set(code.toLowerCase(), code);
+  for (const code of ADDRESS_COUNTRY_CODES) map.set(code.toLowerCase(), code);
   const extra: Record<string, string> = {
     d: "DE", b: "BE", f: "FR", a: "AT", i: "IT", l: "LU", e: "ES",
     nld: "NL", deu: "DE", bel: "BE", fra: "FR", pol: "PL", aut: "AT", ita: "IT", esp: "ES", lux: "LU", che: "CH",
