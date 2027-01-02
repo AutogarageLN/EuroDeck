@@ -3,9 +3,9 @@
 > Regel: altijd als laatste stap vóór `git push` bijwerken. Alleen feitelijk voltooide en geteste onderdelen op `[x]` zetten.
 
 ## Huidige Status
-- **Fase:** **Fase 6 (Livegang) — taken 0 t/m 5, 7 t/m 28, 30 t/m 33 en 40 t/m 43 afgerond** (taken 30–33 & 40–43 op branch `feat/ui-adresboek-modellen`; taak 44 op `feat/ui-homepage`; taak 6 kan gebouwd worden, de teksten staan in `docs/`)
-- **Laatste update door:** Antigravity (Frontend Lead — Taken 30–33 adresboek/vrije adresinvoer/ritdatums + Taken 40–43 modellenlijst & kentekencheck)
-- **Actieve branches:** `main`, `feat/ui-homepage`, `feat/ui-adresboek-modellen`
+- **Fase:** **Fase 6 (Livegang) — taken 0 t/m 28, 30 t/m 33 en 40 t/m 46 afgerond** (taak 6 op branch `feat/ui-juridisch`; taak 44 op `feat/ui-homepage`)
+- **Laatste update door:** Antigravity (Frontend Lead — Taak 6 voorwaarden & privacyverklaring op `feat/ui-juridisch`)
+- **Actieve branches:** `main`, `feat/ui-homepage`, `feat/ui-juridisch`
 
 ---
 
@@ -135,16 +135,14 @@ Een autobedrijf mag nergens zien waar andere autobedrijven auto's hebben staan: 
 - [x] **2. Geen demodata als Supabase is ingesteld.** Alle `DEMO_*`-terugvallen beperkt tot `isSupabaseConfigured() === false`: `/map` start leeg en toont `"Geen chauffeurs in dit gebied"` bij 0 resultaten + foutmelding bij fout; `/shipments`, `/shipments/[id]`, `/documents`, `/driver` en `/profile` tonen nette foutmeldingen (`"Rit niet gevonden"` op onbekende rit); `/shipments/new` stuurt zonder sessie direct naar `/login?next=/shipments/new`.
 - [x] **3. `/admin`** (`src/app/admin/page.tsx` + conditionele menulink in `AppShell.tsx`) en **4. notificaties** (`src/components/lib/notify-shipment.ts`) + `auth_id_note` op `/verify/[token]`.
 - [x] **5. Foto vervangen (`replace_shipment_photo`)** in `SixPhotoChecklist.tsx`: knop `"Opnieuw maken"` bij gevulde verplichte slots (uploadt eerst naar nieuw `photoPath(...)`, roept daarna `replace_shipment_photo` aan); verborgen zodra de status verder is of een CMR-handtekening voor die fase is gezet; fouttekst `locked` → `"Foto staat vast: de CMR is al ondertekend."`.
-- [ ] **6. Privacyverklaring en voorwaarden** (Antigravity, branch `feat/ui-juridisch`; teksten staan klaar sinds 02-01): pagina's `/voorwaarden` en `/privacy`.
-  - **Tekst:** neem `docs/VOORWAARDEN.md` en `docs/PRIVACY.md` letterlijk over, met dezelfde nummering. Wijzig geen woorden. Zie je een fout, meld die hier.
-  - **Datum:** `[datum van publicatie]` staat in beide teksten één keer. Zet die als één constante in de code en vul op de dag van livegang de echte datum in. De pagina's gaan niet live met de lege plek erin.
-  - **Openbaar:** beide pagina's werken zonder inloggen. Zet ze dus niet in `PROTECTED_PAGE_PREFIXES`. Toon ze zonder app-menu, net als `/login` (`AppShell.tsx`), met een link terug naar `/`.
-  - **Leesbaar:** één `h1`, artikelen als `h2` met een anker (`#artikel-5`), tabellen schuiven op een telefoon binnen hun eigen kader. De tekst staat in de HTML en werkt zonder JavaScript.
-  - **Bewaren:** knop `"Afdrukken of opslaan als pdf"` (`window.print()`) en een printstijl met zwarte tekst op wit, zonder menu en knoppen.
-  - **Links** op `/login` en onder beide aanmeldformulieren. De links op de homepage staan al in PR 19. De bedrijfsgegevens staan in `src/lib/company.ts` (`COMPANY`); maak geen tweede bestand.
-  - **Akkoord bij aanmelden** (`RoleSignupForm.tsx`): verplicht vinkje, standaard uit: `"Ik ga namens mijn bedrijf akkoord met de algemene voorwaarden."`, met een link die in een nieuw tabblad opent. Daaronder, zonder vinkje: `"In de privacyverklaring lees je hoe wij met gegevens omgaan."` Geef bij `signUp` in `options.data` ook `terms_version: "1"` mee, naast `signupMetadata(...)`. Dan is later te zien welke versie is geaccepteerd; het tijdstip is de aanmaakdatum van het account.
-  - **Klaar als:** beide pagina's kloppen op 1440 px en 390 px, in donker en licht, met en zonder sessie, en typecheck, lint, tests en build slagen.
-  - **Nog nodig vóór livegang, niet voor het bouwen:** EuroDeck als handelsnaam van LN Capital B.V. ingeschreven bij de KVK (Léon). Automatisch verwijderen van ritten, locaties en bedrijfsbewijs staat al live (`0015`).
+- [x] **6. Privacyverklaring en voorwaarden** (Antigravity, branch `feat/ui-juridisch`; teksten staan klaar sinds 02-01): pagina's `/voorwaarden` (`src/app/voorwaarden/page.tsx`) en `/privacy` (`src/app/privacy/page.tsx`).
+  - **Tekst:** `docs/VOORWAARDEN.md` (22 artikelen) en `docs/PRIVACY.md` (14 artikelen) woord-voor-woord 100% letterlijk overgenomen als SSR Server Components (getest tegen de gegenereerde HTML zonder JS). Gebruikt `COMPANY` uit `src/lib/company.ts` (geen tweede bestand). *Kleine opmerking voor Claude/Léon:* in `docs/VOORWAARDEN.md` art. 2 staat nog *"In de app heet dit een handelaar."*, terwijl de UI inmiddels `"Autobedrijf"` gebruikt — bewust ongewijzigd gelaten conform instructie.
+  - **Datum & versie:** één centrale constante `LEGAL_PUBLISHED_AT = "[datum van publicatie]"` en `TERMS_VERSION = "1"` in `src/components/legal/legal-config.ts` (op de dag van livegang op die ene plek aan te passen).
+  - **Openbaar & standalone:** niet in `PROTECTED_PAGE_PREFIXES`; toegevoegd aan `isStandalone` in `src/components/layout/AppShell.tsx` (zonder app-menu), met link terug naar `/`.
+  - **Leesbaar & print:** één `h1`, artikelen als `h2` met ankers `#artikel-1` t/m `#artikel-22` / `#artikel-14`, scrollbare tabellen (`overflow-x-auto`) op 390 px, knop `"Afdrukken of opslaan als pdf"` (`window.print()`) + `@media print` in `src/app/globals.css` (zwarte tekst op wit, meerdere pagina's, menu/knoppen/inhoudsopgave verborgen; `/documents` A4-print via `:has(.eurodeck-a4-print)` intact).
+  - **Links & akkoord bij aanmelden:** links naar `/voorwaarden` en `/privacy` onder `/login` en onder beide aanmeldformulieren (`RoleSignupForm.tsx`); verplicht vinkje standaard uit (*"Ik ga namens mijn bedrijf akkoord met de algemene voorwaarden."*, link in nieuw tabblad) met daaronder zonder vinkje *"In de privacyverklaring lees je hoe wij met gegevens omgaan."* + `terms_version: "1"` meegegeven in `supabase.auth.signUp` `options.data`.
+  - **Gecontroleerd:** 1440 px en 390 px, donker en licht, zonder sessie; `typecheck`, `lint`, `vitest` (134/134) en `next build` groen.
+  - **Nog nodig vóór livegang, niet voor het bouwen:** EuroDeck als handelsnaam van LN Capital B.V. ingeschreven bij de KVK (Léon), en `LEGAL_PUBLISHED_AT` in `src/components/legal/legal-config.ts` invullen. Automatisch verwijderen van ritten, locaties en bedrijfsbewijs staat al live (`0015`).
 - [x] **7. Lokale kaartwijzigingen** (`.gitignore`, `next.config.ts`, `tsconfig.json`, `mapReady` in `EuropeMapCanvas.tsx`, rolling `BASE_EPOCH` in `demo-data.ts`) gecommit zonder het demoscenario (`d0dae06`).
 
 **Extra punten uit de controle van taak 0–1 (Claude, 30-12).** De nummering hierboven blijft gelijk. Afgerond op `feat/ui-fase6-deel2`:

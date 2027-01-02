@@ -420,6 +420,22 @@ function LoginFormContent() {
             </>
           )}
         </div>
+
+        <footer className="flex items-center justify-center gap-3 text-[12px] text-[var(--text-secondary)]">
+          <Link
+            href="/voorwaarden"
+            className="hover:text-[var(--text-primary)] hover:underline underline-offset-2"
+          >
+            Algemene voorwaarden
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            href="/privacy"
+            className="hover:text-[var(--text-primary)] hover:underline underline-offset-2"
+          >
+            Privacyverklaring
+          </Link>
+        </footer>
       </div>
     </div>
   );
