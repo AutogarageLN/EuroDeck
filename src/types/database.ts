@@ -1,6 +1,6 @@
 /**
  * EuroDeck — database types, handmatig synchroon gehouden met
- * supabase/migrations/0001_init.sql t/m 0011_company_verification.sql.
+ * supabase/migrations/0001_init.sql t/m 0014_feed.sql.
  *
  * Vorm volgt `supabase gen types typescript`, zodat je dit bestand later 1-op-1
  * kunt vervangen door gegenereerde types zonder de clients aan te passen.
@@ -519,6 +519,59 @@ export type AddressBookEntry = Pick<
   "id" | "name" | "address" | "postal_code" | "city" | "country_code" | "notes" | "created_at"
 > & { last_used_at: string | null };
 
+/** 0014: velden van een feedbericht; welke gevuld zijn hangt af van `type`. */
+export type FeedData = {
+  reference_code?: string;
+  make?: string;
+  model?: string;
+  pickup_city?: string;
+  pickup_country?: string;
+  dropoff_city?: string;
+  dropoff_country?: string;
+  /** De andere partij: voor een autobedrijf de transporteur en andersom. */
+  company_name?: string | null;
+  price_eur?: number | null;
+  pricing_mode?: PricingMode;
+  doc_number?: string;
+  planned_pickup_at?: string;
+  from_label?: string;
+  to_label?: string | null;
+  free_spots?: number;
+  departure_date?: string | null;
+  arrival_date?: string | null;
+  count?: number;
+  aviso_hours?: number;
+};
+export type FeedUpdateType =
+  | "shipment_accepted"
+  | "shipment_loaded"
+  | "shipment_delivered"
+  | "offer_received"
+  | "driver_available"
+  | "offer_accepted"
+  | "offer_rejected"
+  | "shipment_cancelled"
+  | "authorization_ready"
+  | "authorization_revoked"
+  | "shipment_new"
+  | "aviso_sent"
+  | "company_approved"
+  | "company_rejected";
+export type FeedReminderType =
+  | "offers_waiting"
+  | "no_transporter"
+  | "authorization_missing"
+  | "aviso_missing"
+  | "pickup_due"
+  | "dropoff_due"
+  | "availability_expired";
+export type FeedUpdateRow = { id: string; type: FeedUpdateType; at: string; shipment_id: string | null; data: FeedData; is_new: boolean };
+export type FeedReminderRow = { id: string; type: FeedReminderType; due_at: string | null; is_late: boolean; shipment_id: string | null; data: FeedData };
+/** Antwoord van GET /api/feed: kant-en-klare Nederlandse tekst en link per bericht. */
+type FeedText = { title: string; body: string; href: string | null };
+export type FeedItem = FeedUpdateRow & FeedText;
+export type FeedReminder = FeedReminderRow & FeedText;
+
 // ---------------------------------------------------------------------------
 // Database (shape van `supabase gen types typescript`)
 // ---------------------------------------------------------------------------
@@ -615,6 +668,22 @@ export type Database = {
       remember_location: {
         Args: { p_name: string | null; p_address: string | null; p_postal_code: string | null; p_city: string; p_country: string };
         Returns: { location_id: string; created: boolean }[];
+      };
+      get_feed_updates: {
+        Args: { p_limit?: number; p_before_at?: string | null; p_before_id?: string | null };
+        Returns: FeedUpdateRow[];
+      };
+      get_feed_reminders: {
+        Args: Record<PropertyKey, never>;
+        Returns: FeedReminderRow[];
+      };
+      get_feed_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: { new_updates: number; reminders: number }[];
+      };
+      mark_feed_seen: {
+        Args: { p_seen_at: string };
+        Returns: undefined;
       };
       current_user_role: {
         Args: Record<PropertyKey, never>;
