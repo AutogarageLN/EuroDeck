@@ -255,7 +255,7 @@ Taken Antigravity (op een nieuwe branch vanaf `main`; 0012 en 0013 staan live, d
 
 #### Homepage (Claude, 30-12)
 Teksten en indeling goedgekeurd door Léon op 30-12.
-- [ ] **44. Openbare homepage op `/`** (Antigravity, branch `feat/ui-homepage`): teksten, bouwpunten en controlelijst staan in `docs/HOMEPAGE.md`. Bouwen kan nu. **Nog niet mergen** tot de bedrijfsgegevens van LN Capital er zijn en `/voorwaarden` en `/privacy` bestaan (taak 6).
+- [x] **44. Openbare homepage op `/`** (Antigravity, branch `feat/ui-homepage`): gebouwd in `src/app/page.tsx` (`force-dynamic` SSR, redirect naar `ROLE_HOME[role]` met sessie, anders openbare homepage zonder app-menu in `AppShell.tsx`), vaste SVG-voorbeeldkaart (`EuropePreviewSvg.tsx`, geen Mapbox/externe calls), exacte teksten uit `docs/HOMEPAGE.md`, prijzen uit `SUBSCRIPTION_PRICES` / `SUBSCRIPTION_TRIAL_DAYS`, `<details>`-FAQ (zonder JS bruikbaar), donker & licht thema. **Nog niet mergen** tot de bedrijfsgegevens van LN Capital er zijn en `/voorwaarden` en `/privacy` bestaan (taak 6).
 - Open bij Léon: adres, KVK-, btw-nummer en e-mailadres van LN Capital, de opzegtermijn, en wat er na een jaarabonnement gebeurt.
 
 #### Te doen door mens (Léon)

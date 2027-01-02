@@ -58,6 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const supabaseReady = isSupabaseConfigured();
 
   const isStandalone =
+    pathname === "/" ||
     pathname?.startsWith("/login") ||
     pathname?.startsWith("/aanmelden") ||
     pathname?.startsWith("/verify") ||
