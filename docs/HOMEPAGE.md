@@ -84,4 +84,4 @@ Branch `feat/ui-homepage` vanaf `main`.
 ## Pas mergen naar `main` als
 Een merge naar `main` staat meteen live. Laat de PR open tot:
 - [x] de bedrijfsgegevens in blok 8 bekend zijn (ingevuld in `src/lib/company.ts`);
-- [ ] `/voorwaarden` en `/privacy` bestaan met goedgekeurde tekst (taak 6).
+- [x] `/voorwaarden` en `/privacy` bestaan met goedgekeurde tekst (taak 6).
