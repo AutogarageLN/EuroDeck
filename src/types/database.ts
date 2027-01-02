@@ -623,6 +623,22 @@ export type Database = {
         Args: { p_user_id: string; p_verified: boolean; p_reviewer: string; p_document_id?: string | null; p_reason?: string | null };
         Returns: boolean;
       };
+      expired_shipment_ids: {
+        Args: { p_limit?: number };
+        Returns: { shipment_id: string }[];
+      };
+      expired_shipment_files: {
+        Args: { p_ids: string[] };
+        Returns: { bucket_id: string; name: string }[];
+      };
+      delete_expired_shipments: {
+        Args: { p_ids: string[] };
+        Returns: number;
+      };
+      purge_expired_availability: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
       get_open_dealers: {
         Args: Record<PropertyKey, never>;
         Returns: OpenDealer[];

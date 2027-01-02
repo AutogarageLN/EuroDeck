@@ -328,3 +328,12 @@ Taken Antigravity (nieuwe branch vanaf `main`; `0014` staat live, dus alles kan 
   1. Log in op `http://localhost:3030/login` met je Supabase-account om alle schermen (`/map`, `/shipments`, `/documents`, `/driver`, `/profile`) in zowel Donker als Licht thema door te klikken.
   2. Verifieer testtransporteur in Supabase SQL Editor: `update profiles set is_verified = true where email = '...';`
   3. Controleer `.nl` / `.eu` domein en verifieer `RESEND_FROM_EMAIL` domein in Resend.
+
+#### Oude gegevens automatisch verwijderen (Claude, 02-01)
+Nodig voor de bewaartermijnen in de privacyverklaring. Geen UI-werk. **`0015` is nog niet live gedraaid** en mag pas na akkoord van Léon: verwijderen is definitief.
+
+- **Migratie `0015_retention.sql`** (alleen service role): `expired_shipment_ids(p_limit)`, `expired_shipment_files(p_ids)`, `delete_expired_shipments(p_ids)`, `purge_expired_availability()` en de tabel `retention_holds`.
+- **`GET /api/cron/retention`** (elke nacht, `vercel.json`, met `CRON_SECRET`) → `{ availability, shipments }`. Zonder `0015` geeft de route `500` en verwijdert hij niets.
+- **Termijnen:** beschikbaarheid 28 dagen na verlopen, rit met match 3 jaar na aflevering of annulering, rit zonder match 1 jaar na de laatste wijziging. Lopende ritten (`matched`, `loaded`) blijven altijd staan.
+- **Geschil:** een regel in `retention_holds` (`shipment_id`, `reason`) houdt een rit vast.
+- **Nog niet gebouwd:** accounts verwijderen (2 jaar niet ingelogd, of 3 maanden na opzeggen). Dat kan pas als de app weet wie een abonnement heeft. Een opgezegd account moet tot die tijd met de hand worden verwijderd.
