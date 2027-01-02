@@ -6,6 +6,7 @@ import { AlertTriangle } from "lucide-react";
 import { ChangePasswordForm } from "@/components/auth/ChangePasswordForm";
 import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_PROFILE } from "@/components/lib/demo-data";
+import { AddressBookSection } from "@/components/profile/AddressBookSection";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -567,6 +568,8 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {!loading && profileReady && <AddressBookSection />}
     </div>
   );
 }

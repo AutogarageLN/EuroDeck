@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { VerificationBanner } from "@/components/auth/VerificationBanner";
 import { DEMO_DRIVERS } from "@/components/lib/demo-data";
+import { formatTripDates } from "@/components/lib/format-trip-dates";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -798,6 +799,10 @@ export default function MapPage() {
                         driver.expires_at,
                         clientNowMs
                       );
+                      const tripDatesLabel = formatTripDates(
+                        driver.departure_date,
+                        driver.arrival_date
+                      );
 
                       return (
                         <li key={driver.id}>
@@ -844,6 +849,12 @@ export default function MapPage() {
                                 </>
                               )}
                             </div>
+
+                            {tripDatesLabel && (
+                              <div className="mt-1 text-[11px] font-medium tabular-nums text-[var(--text-primary)]">
+                                {tripDatesLabel}
+                              </div>
+                            )}
 
                             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--text-secondary)]">
                               <span>
