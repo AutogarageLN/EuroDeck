@@ -256,8 +256,9 @@ Taken Antigravity (afgerond op `feat/ui-adresboek-modellen`, vanaf `main`):
 
 #### Homepage (Claude, 30-12)
 Teksten en indeling goedgekeurd door Léon op 30-12.
-- [ ] **44. Openbare homepage op `/`** (Antigravity, branch `feat/ui-homepage`): teksten, bouwpunten en controlelijst staan in `docs/HOMEPAGE.md`. Bouwen kan nu. **Nog niet mergen** tot de bedrijfsgegevens van LN Capital er zijn en `/voorwaarden` en `/privacy` bestaan (taak 6).
-- Bekend sinds 02-01: de bedrijfsgegevens van LN Capital (`docs/VOORWAARDEN.md`, artikel 1), betaling per incasso, één maand opzegtermijn, en een jaarabonnement dat na het jaar per maand doorloopt (artikel 5).
+- [x] **44. Openbare homepage op `/`** (Antigravity, branch `feat/ui-homepage`): gebouwd in `src/app/page.tsx` (`force-dynamic` SSR, redirect naar `ROLE_HOME[role]` met sessie, anders openbare homepage zonder app-menu in `AppShell.tsx`), vaste SVG-voorbeeldkaart (`EuropePreviewSvg.tsx`, geen Mapbox/externe calls), exacte teksten uit `docs/HOMEPAGE.md`, prijzen uit `SUBSCRIPTION_PRICES` / `SUBSCRIPTION_TRIAL_DAYS`, `<details>`-FAQ (zonder JS bruikbaar), donker & licht thema. Gecontroleerd door Claude (2-1). Live sinds 02-01 (PR 19), met akkoord van Léon.
+- **`src/lib/company.ts`:** `COMPANY` met naam, adres, KVK, btw en e-mail. Gebruik deze constante ook op `/voorwaarden` en `/privacy`; typ de gegevens nergens over.
+- Besluiten Léon (2-1): betaling per incasso, één maand opzegtermijn, een jaarabonnement is na een jaar per maand opzegbaar.
 
 #### Feed met updates en herinneringen (Claude, 02-01)
 Verzoek Léon: een feed waar een autobedrijf updates van transporteurs ziet en andersom, met herinneringen. Besluit Léon (02-01): alleen automatische berichten, bedrijven plaatsen zelf niets. Backend is klaar en getest op een lokale PostgreSQL 16 + PostGIS; `0014` staat live, maar de routes zijn nog niet ingelogd op de live site getest.
