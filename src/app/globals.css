@@ -127,13 +127,17 @@ select {
   border: none !important;
 }
 
-/* Print only the A4 preview paper cleanly when printing from /documents */
+/* Print styles: scoped per document type so /documents (A4) and /voorwaarden+/privacy (multi-page) both print cleanly */
 @media print {
-  body * {
+  @page {
+    margin: 16mm 15mm;
+  }
+
+  body:has(.eurodeck-a4-print) * {
     visibility: hidden;
   }
-  .eurodeck-a4-print,
-  .eurodeck-a4-print * {
+  body:has(.eurodeck-a4-print) .eurodeck-a4-print,
+  body:has(.eurodeck-a4-print) .eurodeck-a4-print * {
     visibility: visible;
   }
   .eurodeck-a4-print {
@@ -145,5 +149,46 @@ select {
     padding: 12mm !important;
     background: #FFFFFF !important;
     color: #09090B !important;
+  }
+
+  html:has(.eurodeck-legal-print),
+  body:has(.eurodeck-legal-print) {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+  }
+  .eurodeck-legal-print {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  .eurodeck-legal-print * {
+    color: #000000 !important;
+    background: transparent !important;
+    border-color: #D4D4D8 !important;
+  }
+  .eurodeck-legal-print a {
+    text-decoration: underline !important;
+  }
+  .eurodeck-legal-print h1,
+  .eurodeck-legal-print h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .eurodeck-legal-print table {
+    width: 100% !important;
+    min-width: 0 !important;
+    border-collapse: collapse !important;
+  }
+  .eurodeck-legal-print tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .eurodeck-legal-print .overflow-x-auto {
+    overflow: visible !important;
   }
 }

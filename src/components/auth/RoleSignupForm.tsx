@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, Moon, ShieldCheck, Sun, Truck } from "lucide-react";
 import { EuroDeckLogo } from "@/components/brand/EuroDeckLogo";
+import { TERMS_VERSION } from "@/components/legal/legal-config";
 import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
@@ -93,6 +94,7 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
   const [vatNumber, setVatNumber] = useState("");
   const [countryCode, setCountryCode] = useState("NL");
   const [city, setCity] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -102,6 +104,13 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    if (!acceptedTerms) {
+      setErrorMsg(
+        "Ga eerst akkoord met de algemene voorwaarden om een account aan te maken."
+      );
+      return;
+    }
 
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
@@ -143,7 +152,10 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
         password: parsed.data.password,
         options: {
           emailRedirectTo,
-          data: signupMetadata(parsed.data),
+          data: {
+            ...signupMetadata(parsed.data),
+            terms_version: TERMS_VERSION,
+          },
         },
       });
 
@@ -415,6 +427,48 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
               </div>
             </div>
 
+            {/* Akkoord algemene voorwaarden + verwijzing privacyverklaring */}
+            <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
+              <label
+                htmlFor="signup-accept-terms"
+                className="flex cursor-pointer items-start gap-2.5 text-[12px] leading-relaxed text-[var(--text-primary)]"
+              >
+                <input
+                  id="signup-accept-terms"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  required
+                  className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-elevated)] accent-[var(--accent-primary)]"
+                />
+                <span>
+                  Ik ga namens mijn bedrijf akkoord met de{" "}
+                  <Link
+                    href="/voorwaarden"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-[var(--accent-primary)] underline underline-offset-2 hover:text-[var(--accent-hover)]"
+                  >
+                    algemene voorwaarden
+                  </Link>
+                  .
+                </span>
+              </label>
+
+              <p className="pl-6.5 text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                In de{" "}
+                <Link
+                  href="/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-medium text-[var(--text-primary)] underline underline-offset-2 hover:text-[var(--accent-primary)]"
+                >
+                  privacyverklaring
+                </Link>{" "}
+                lees je hoe wij met gegevens omgaan.
+              </p>
+            </div>
+
             {errorMsg && (
               <div className="rounded-[8px] border border-[var(--status-danger)]/40 bg-[var(--status-danger)]/10 px-3 py-2.5 text-[12px] text-[var(--status-danger)]">
                 {errorMsg}
@@ -458,6 +512,22 @@ export function RoleSignupForm({ role }: RoleSignupFormProps) {
             </p>
           </div>
         </div>
+
+        <footer className="flex items-center justify-center gap-3 text-[12px] text-[var(--text-secondary)]">
+          <Link
+            href="/voorwaarden"
+            className="hover:text-[var(--text-primary)] hover:underline underline-offset-2"
+          >
+            Algemene voorwaarden
+          </Link>
+          <span aria-hidden="true">·</span>
+          <Link
+            href="/privacy"
+            className="hover:text-[var(--text-primary)] hover:underline underline-offset-2"
+          >
+            Privacyverklaring
+          </Link>
+        </footer>
       </div>
     </div>
   );

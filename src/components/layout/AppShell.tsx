@@ -71,7 +71,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname?.startsWith("/login") ||
     pathname?.startsWith("/aanmelden") ||
     pathname?.startsWith("/verify") ||
-    pathname?.startsWith("/reset-password");
+    pathname?.startsWith("/reset-password") ||
+    pathname?.startsWith("/voorwaarden") ||
+    pathname?.startsWith("/privacy");
   const isEdgeToEdge = pathname === "/map";
   const [isAdmin, setIsAdmin] = useState(false);
   const [feedCount, setFeedCount] = useState(0);
