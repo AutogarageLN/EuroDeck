@@ -112,4 +112,10 @@ function hrefFor(row: FeedUpdateRow | FeedReminderRow): string | null {
 
 export const toFeedItem = (row: FeedUpdateRow): FeedItem => ({ ...row, ...updateText(row), href: hrefFor(row) });
 
-export const toFeedReminder = (row: FeedReminderRow, role: UserRole): FeedReminder => ({ ...row, ...reminderText(row, role), href: hrefFor(row) });
+export const toFeedReminder = (row: FeedReminderRow, role: UserRole): FeedReminder => ({
+  ...row,
+  // Verlopen beschikbaarheid is geen gemiste afspraak: niet als "Te laat" tonen.
+  is_late: row.is_late && row.type !== "availability_expired",
+  ...reminderText(row, role),
+  href: hrefFor(row),
+});

@@ -278,6 +278,9 @@ Taken Antigravity (afgerond op `feat/ui-feed`, vanaf `main`):
 - [x] **45. Pagina `/feed`** (`src/app/feed/page.tsx`): bovenaan `"Herinneringen"` (`is_late` in waarschuwingskleur met `"Te laat"`), daaronder `"Updates"` per dag gegroepeerd (`"Vandaag"`, `"Gisteren"`, datum) met icoon per `type`, kant-en-klare `title`/`body`, tijd en stip bij `is_new`. Hele regel klikbaar bij `href`, `"Meer laden"` zolang `next_cursor` gevuld is, lege staat *"Nog geen berichten. Updates over je ritten verschijnen hier vanzelf."*, foutmelding met *"Opnieuw proberen"*. Roept na de eerste pagina `POST /api/feed/seen` met `updates[0].at` aan (niet bij een lege lijst), houdt de stippen zichtbaar tijdens het paginabezoek, en ververst bij terugkeer naar het tabblad en elke 60 seconden zolang zichtbaar.
 - [x] **46. Menu-item `"Updates"`** (bel-icoon `Bell`) in `AppShell.tsx` voor beide rollen (zijbalk en mobiele bottom-nav), met `new_updates + reminders` uit `GET /api/feed/count` als bolletje (`"99+"` boven 99, geen bolletje bij 0 of fout). Ververst bij terugkeer naar het tabblad, elke 60 seconden zolang zichtbaar, én direct na `POST /api/feed/seen` via `eurodeck:feed-seen`.
 
+Controle door Claude (02-01): akkoord. Doorlopen in een browser als beide rollen en als niet-goedgekeurd account, tegen een lokale Supabase. Hersteld: `"Te laat"` stond ook bij `"Je staat niet meer op de kaart"`. Open, niet dringend:
+- [ ] **47. Mobiel menu, transporteur:** met vijf items past `"Chauffeur-app"` niet meer (375 px breed). Gebruik daar een korter label, bijv. `"Chauffeur"`.
+
 #### Te doen door mens (Léon)
 1. [ ] PR beoordelen en mergen; daarna `0008` draaien (ook als een eerdere versie al gedraaid is). Daarna `check_access.sql` draaien en de uitkomst delen.
    - Verifieer alleen echte transportbedrijven: verificatie geeft zicht op de plaats van open ritten.
